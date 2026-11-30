@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperative vs declarative · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ltitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; }
+.ltitle span { font-size: 20px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.runs { font-family: var(--font-mono); font-size: 18px; line-height: 30px; text-align: center; color: var(--muted);
+  background: var(--surface); border: 2px solid var(--line-strong); border-radius: 999px; white-space: nowrap; }
+.runs.on { border-color: var(--accent); color: var(--accent-text); box-shadow: var(--ring); }
+.runs.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.runs.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.runs.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.codecard { border: 2px solid var(--line-strong); border-radius: 14px; background: var(--surface); }
+.ticon img { display: block; width: 100%; height: 100%; }
+.fname { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.ci { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); color: var(--edge);
+  font-family: var(--font-mono); font-size: 17px; line-height: 22px; white-space: pre; padding: 0 12px;
+  display: flex; align-items: center; gap: 10px; overflow: hidden; }
+.ci .n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--edge); color: var(--surface);
+  font-family: var(--font-sans); font-size: 15px; line-height: 24px; text-align: center; }
+.ci.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.ci.edit { border-color: var(--accent); background: var(--surface); }
+.ci.compact { font-size: 16px; line-height: 20px; }
+.hint { font-size: 16px; line-height: 22px; color: var(--muted); font-style: italic; white-space: nowrap; text-align: center; }
+.tag { font-size: 15px; font-weight: 700; line-height: 26px; text-align: center; border-radius: 999px; white-space: nowrap; }
+.tag.ran { background: var(--info-bg); color: var(--info); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.bad { background: var(--bad-bg); color: var(--bad); }
+.tag.read { background: var(--read-bg); color: var(--read); }
+.tag.skip { background: var(--skip-bg); color: var(--muted); font-weight: 400; }
+.tag.new { background: var(--accent); color: var(--accent-ink); }
+.did { border: 2px dashed var(--line-strong); border-radius: 9px; padding: 3px 12px; overflow: hidden; }
+.did i { display: block; font-style: normal; font-size: 13px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); line-height: 18px; white-space: nowrap; }
+.did span { display: block; font-size: 17px; line-height: 23px; color: var(--edge); white-space: nowrap; }
+.did.on { border-color: var(--warn); }
+.did.on span { color: var(--warn); font-weight: 700; }
+.did.compact { padding: 2px 12px; }
+.did.compact span { font-size: 16px; line-height: 20px; }
+.server { border: 3px solid var(--edge); border-radius: 14px; background: var(--surface); }
+.sname { font-size: 24px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 32px; }
+.sbadge { font-size: 16px; font-weight: 700; line-height: 28px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid transparent; }
+.sbadge.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.sbadge.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.chip { font-family: var(--font-mono); font-size: 16px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--edge); border-radius: 9px; background: var(--surface-2); color: var(--edge); white-space: nowrap; }
+.chip.off { border: 2px dashed var(--line-strong); background: var(--surface); color: var(--muted); }
+.chip.just { box-shadow: 0 0 0 4px var(--warn); }
+.chip.ln { font-size: 15px; }
+.chip.extra { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.file { border: 2px solid var(--line); border-radius: 9px; background: var(--surface); }
+.file.just { box-shadow: 0 0 0 4px var(--warn); }
+.flbl { font-family: var(--font-mono); font-size: 15px; color: var(--muted); white-space: nowrap; display: flex; align-items: center; }
+.divider { background: var(--line); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var GOAL = [['listen 80;'], ['listen 80;', 'listen 8080;']];
+  // starting points for New server, in a fixed order so step back replays them the same way
+  var STARTS = [
+    { user: true, pkg: true, svc: 'stopped', conf: [], what: 'user app and nginx are there, nginx is stopped, site.conf is empty' },
+    { user: false, pkg: true, svc: 'running', conf: ['listen 81;'], what: 'nginx runs with an old line listen 81, there is no user app' },
+    { user: false, pkg: false, svc: null, conf: [], what: 'a clean server, like the first one' }
+  ];
+
+  function server(st) { return { user: st.user, pkg: st.pkg, svc: st.svc, conf: st.conf.slice() }; }
+  function lane(st) { return { srv: server(st), hot: -1, tags: [], fx: {}, pill: null, did: null }; }
+  function fresh() {
+    var clean = STARTS[2];
+    return { goal: 0, patch: null, edited: false, from: 1, next: 0, n: 1, sc: lane(clean), tk: lane(clean) };
+  }
+  function same(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
+  function matches(s, S) { return S.user && S.pkg && S.svc === 'running' && same(S.conf, GOAL[s.goal]); }
+  function extraLine(s, S) { return S.conf.some(function (l, i) { return GOAL[s.goal].indexOf(l) < 0 || S.conf.indexOf(l) < i; }); }
+  function names(s) { return ['web-' + (2 * s.n - 1), 'web-' + (2 * s.n)]; }
+
+  /* The script: ordered steps. Each one acts without looking; set -e stops at the first error. */
+  var BASE = [
+    { code: 'useradd app', act: function (S, fx) {
+        if (S.user) return { err: 'exists', why: 'user app exists' };
+        S.user = true; fx.user = 1; } },
+    { code: 'apt-get install -y nginx', act: function (S, fx) {
+        if (!S.pkg) { S.pkg = true; S.svc = 'stopped'; fx.pkg = 1; } } },
+    { code: 'echo \'listen 80;\' >> site.conf', act: function (S, fx) { S.conf.push('listen 80;'); fx.conf = 1; } },
+    { code: 'systemctl start nginx', act: function (S, fx) {
+        if (!S.pkg) return { err: 'no nginx', why: 'nginx is not installed' };
+        if (S.svc !== 'running') { S.svc = 'running'; fx.svc = 1; } } }
+  ];
+  var RELOAD = { code: 'systemctl reload nginx', act: function (S, fx) {
+    if (S.svc !== 'running') return { err: 'not active', why: 'nginx is not running' };
+    fx.svc = 1; } };
+  var PATCH = {
+    add: [{ code: 'echo \'listen 8080;\' >> site.conf', act: function (S, fx) { S.conf.push('listen 8080;'); fx.conf = 1; } }, RELOAD],
+    del: [{ code: 'sed -i \'/8080/d\' site.conf', act: function (S, fx) {
+        var c = S.conf.filter(function (l) { return l !== 'listen 8080;'; });
+        if (c.length !== S.conf.length) { S.conf = c; fx.conf = 1; } } }, RELOAD]
+  };
+  function scriptRows(s) { return s.patch ? BASE.concat(PATCH[s.patch]) : BASE; }
+  function patchFile(s) { return s.patch === 'add' ? 'add-8080.sh' : 'remove-8080.sh'; }
+
+  /* The declaration: four items of the end result, each compared with the server first. */
+  function declRows(s) {
+    return [['user: name=app state=present'], ['package: name=nginx state=present'],
+      ['copy: dest=site.conf', '  content=\'' + GOAL[s.goal].join(' ') + '\''], ['service: name=nginx state=started']];
+  }
+
+  function clearRun(L) { L.tags = []; L.fx = {}; L.pill = null; L.did = null; L.hot = -1; }
+
+  async function runScript(s, sim, w) {
+    var L = s.sc, S = L.srv, rows = scriptRows(s), from = s.from - 1, res = { err: -1, from: s.from };
+    clearRun(L); L.pill = ['on', 'running'];
+    for (var j = 0; j < from; j++) L.tags[j] = ['skip', 'not run'];
+    for (var i = from; i < rows.length; i++) {
+      L.hot = i; sim.render(); await sim.wait(w);
+      var r = rows[i].act(S, L.fx);
+      if (r) {
+        L.tags[i] = ['bad', '✕ ' + r.err]; res.err = i; res.why = r.why;
+        for (var k = i + 1; k < rows.length; k++) L.tags[k] = ['skip', 'not run'];
+        sim.render(); await sim.wait(w);
+        break;
+      }
+      L.tags[i] = ['ran', 'ran']; sim.render(); await sim.wait(w);
+    }
+    L.hot = -1;
+    L.pill = res.err >= 0 ? ['bad', 'exit 1'] : ['', 'exit 0'];
+    return res;
+  }
+
+  async function runTool(s, sim, w) {
+    var L = s.tk, S = L.srv, want = GOAL[s.goal], did = [], confChanged = false;
+    clearRun(L); L.pill = ['on', 'running'];
+    var checks = [
+      function () { if (S.user) return; S.user = true; L.fx.user = 1; did.push('create user app'); return 'changed'; },
+      function () { if (S.pkg) return; S.pkg = true; S.svc = S.svc || 'stopped'; L.fx.pkg = 1; did.push('install nginx'); return 'changed'; },
+      function () { if (same(S.conf, want)) return; S.conf = want.slice(); L.fx.conf = 1; confChanged = true; did.push('write site.conf'); return 'changed'; },
+      function () {
+        if (S.svc !== 'running') { S.svc = 'running'; L.fx.svc = 1; did.push('start nginx'); return 'changed'; }
+        if (confChanged) { L.fx.svc = 1; did.push('reload nginx'); return 'reloaded'; }
+      }
+    ];
+    for (var i = 0; i < checks.length; i++) {
+      L.hot = i; sim.render(); await sim.wait(w);
+      var c = checks[i]();
+      L.tags[i] = c ? ['warn', c] : ['read', '✓ ok'];
+      sim.render(); await sim.wait(w);
+    }
+    L.hot = -1; L.did = did;
+    L.pill = did.length ? ['warn', 'changed=' + did.length] : ['read', 'changed=0'];
+    return did.length;
+  }
+
+  async function runBoth(s, sim, fast) {
+    var w = fast ? 260 : 360;
+    var out = await Promise.all([runScript(s, sim, w), runTool(s, sim, w)]);
+    s.from = 1; s.edited = false;
+    return out;
+  }
+
+  function newServer(s) {
+    var st = STARTS[s.next % STARTS.length];
+    s.next++; s.n++; s.from = 1;
+    s.sc = lane(st); s.tk = lane(st);
+    return st;
+  }
+
+  function changeGoal(s) {
+    s.goal = 1 - s.goal; s.patch = s.goal ? 'add' : 'del'; s.from = 5; s.edited = true;
+    clearRun(s.sc); clearRun(s.tk);
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { lanes: [[20, 0, 564], [616, 0, 564]], card: 286, pitch: 40, rowH: 34, dblH: 56, didH: 52,
+      srvY: 346, srvH: 164, chipY: 58, chipH: 36, fileY: 106, fileH: 46, compact: false };
+    return { lanes: [[20, 0, 600], [20, 466, 600]], card: 250, pitch: 34, rowH: 30, dblH: 48, didH: 46,
+      srvY: 308, srvH: 140, chipY: 50, chipH: 32, fileY: 92, fileH: 40, compact: true };
+  }
+
+  function drawTitle(sim, k, L, x, y, w, title, sub) {
+    var t = sim.box(k + '-title', 'ltitle');
+    sim.place(t, x, y + 2, w - 150, 40);
+    t.innerHTML = '<b></b><span></span>';
+    t.firstChild.textContent = title; t.lastChild.textContent = sub;
+    var p = L.pill;
+    sim.place(sim.box(k + '-runs', 'runs' + (p && p[0] ? ' ' + p[0] : '')), x + w - 140, y + 7, 140, 34)
+      .textContent = p ? p[1] : 'not run yet';
+  }
+
+  function drawCardHead(sim, k, x, cy, w, icon, file) {
+    var ic = sim.place(sim.box(k + '-icon', 'ticon'), x + 12, cy + 11, 24, 24);
+    if (!ic.firstChild) ic.innerHTML = icon;
+    sim.place(sim.box(k + '-file', 'fname'), x + 46, cy + 13, w - 60, 20).textContent = file;
+  }
+
+  function drawTag(sim, key, tag, x, w, ry, rh) {
+    if (tag) sim.place(sim.box(key, 'tag ' + tag[0]), x + w - 22 - 116, ry + (rh - 26) / 2, 116, 26).textContent = tag[1];
+  }
+
+  function drawServer(sim, k, s, L, name, x, G, y0) {
+    var w = G.w, sy = y0 + G.srvY, S = L.srv, fx = L.fx, ok = matches(s, S);
+    sim.place(sim.box(k + '-srv', 'server'), x, sy, w, G.srvH);
+    sim.place(sim.box(k + '-sname', 'sname'), x + 18, sy + 9, 140, 32).textContent = name;
+    sim.place(sim.box(k + '-badge', 'sbadge ' + (ok ? 'read' : 'warn')), x + w - 18 - 210, sy + 11, 210, 32)
+      .textContent = ok ? '✓ end result' : '✕ not the end result';
+    var cw = (w - 36 - 24) / 3, cy = sy + G.chipY;
+    [[S.user, 'user app', 'no user app', fx.user],
+     [S.pkg, 'nginx installed', 'no nginx', fx.pkg],
+     [S.svc === 'running', 'nginx running', S.svc ? 'nginx stopped' : 'no service', fx.svc]].forEach(function (c, i) {
+      sim.place(sim.box(k + '-chip' + i, 'chip' + (c[0] ? '' : ' off') + (c[3] ? ' just' : '')), x + 18 + i * (cw + 12), cy, cw, G.chipH)
+        .textContent = c[0] ? c[1] : c[2];
+    });
+    var fy = sy + G.fileY, fw = w - 36;
+    sim.place(sim.box(k + '-fbox', 'file' + (fx.conf ? ' just' : '')), x + 18, fy, fw, G.fileH);
+    sim.place(sim.box(k + '-flbl', 'flbl'), x + 30, fy, 96, G.fileH).textContent = 'site.conf';
+    var want = GOAL[s.goal], seen = {}, lines = S.conf, lw = (fw - 108 - 16) / 3, lh = G.fileH - 10;
+    var shown = lines.length > 3 ? 2 : lines.length;
+    for (var i = 0; i < shown; i++) {
+      var l = lines[i], extra = want.indexOf(l) < 0 || seen[l];
+      seen[l] = true;
+      sim.place(sim.box(k + '-line' + i, 'chip ln' + (extra ? ' extra' : '')), x + 18 + 108 + i * (lw + 8), fy + 5, lw, lh).textContent = l;
+    }
+    if (lines.length > 3) sim.place(sim.box(k + '-more', 'chip ln extra'), x + 18 + 108 + 2 * (lw + 8), fy + 5, lw, lh)
+      .textContent = '+' + (lines.length - 2) + ' lines';
+    if (!lines.length) sim.place(sim.box(k + '-empty', 'chip ln off'), x + 18 + 108, fy + 5, lw, lh).textContent = 'empty';
+  }
+
+  function sayRun(s, sim, out) {
+    var r = out[0], n = out[1], nm = names(s);
+    var a = r.err >= 0 ? 'Script on ' + nm[0] + ': stops at step ' + (r.err + 1) + ', ' + r.why + '.'
+      : 'Script on ' + nm[0] + ': exit 0' + (matches(s, s.sc.srv) ? ', end result reached.'
+        : ', but ' + (extraLine(s, s.sc.srv) ? 'an old line stays in site.conf.' : 'not the end result.'));
+    var b = ' Tool on ' + nm[1] + ': changed=' + n + (n ? '.' : ', nothing to do.');
+    sim.say(a + b, r.from > 1 ? 'sh ' + patchFile(s) : 'sh setup.sh');
+  }
+
+  Sim.create({
+    id: 'imperative-declarative',
+    size: [1200, 540],
+    portrait: [640, 920],
+    autoDelay: 3000,
+    recap: {
+      remember: 'Imperative code lists steps that assume a starting point; declarative code describes the end result, and the tool works out the steps from what each server has now.',
+      mistake: 'Testing a script once on a clean machine and calling it done. On a server that ran it before or was set up differently, the same steps fail or leave it half-done, and every new goal needs new steps that fit each server\'s history.',
+      simplified: 'A user, a package, one config line and a service stand for a whole server; site.conf stands for the nginx config. A script can check before each step (see Idempotence), and real tools need the reload after a config change declared (notify, subscribe).',
+      lecture: 'Lecture 1'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim), nm = names(s);
+
+      // left: the script, numbered steps in order
+      var g = G.lanes[0], x = g[0], y = g[1], w = g[2], L = s.sc;
+      G.w = w;
+      drawTitle(sim, 'sc', L, x, y, w, 'Imperative', 'steps in order');
+      var cy = y + 48, rows = scriptRows(s);
+      sim.place(sim.box('sc-card', 'codecard'), x, cy, w, G.card);
+      drawCardHead(sim, 'sc', x, cy, w, '<img src="../assets/icons/bash.svg" alt="Bash">',
+        s.patch ? 'setup.sh, then ' + patchFile(s) + ' · set -e' : 'setup.sh · set -e: stop at the first error');
+      rows.forEach(function (r, i) {
+        var ry = cy + 42 + i * G.pitch, cls = 'ci' + (G.compact ? ' compact' : '') + (L.hot === i ? ' hot' : (i >= 4 && s.edited ? ' edit' : ''));
+        var el = sim.place(sim.box('sc-ci' + i, cls), x + 12, ry, w - 24, G.rowH);
+        if (!el.firstChild) el.innerHTML = '<b class="n"></b><span></span>';
+        el.firstChild.textContent = String(i + 1); el.lastChild.textContent = r.code;
+        drawTag(sim, 'sc-tag' + i, L.tags[i] || (i >= 4 && s.edited ? ['new', 'new'] : null), x, w, ry, G.rowH);
+      });
+      if (rows.length === 4) sim.place(sim.box('sc-note', 'hint'), x + 12, cy + 42 + 4 * G.pitch + 4, w - 24, 22)
+        .textContent = 'each step assumes the steps before it have run';
+
+      // right: the declaration, the end result
+      g = G.lanes[1]; x = g[0]; y = g[1]; w = g[2]; L = s.tk;
+      drawTitle(sim, 'tk', L, x, y, w, 'Declarative', 'the end result');
+      cy = y + 48;
+      sim.place(sim.box('tk-card', 'codecard'), x, cy, w, G.card);
+      drawCardHead(sim, 'tk', x, cy, w, '<img src="../assets/icons/ansible.svg" alt="Ansible">', 'site.yml · what should be true');
+      var ry = cy + 42;
+      declRows(s).forEach(function (r, i) {
+        var h = r.length > 1 ? G.dblH : G.rowH;
+        var cls = 'ci' + (G.compact ? ' compact' : '') + (L.hot === i ? ' hot' : (i === 2 && s.edited ? ' edit' : ''));
+        sim.place(sim.box('tk-ci' + i, cls), x + 12, ry, w - 24, h).textContent = r.join('\n');
+        drawTag(sim, 'tk-tag' + i, L.tags[i] || (i === 2 && s.edited ? ['new', 'edited'] : null), x, w, ry, h);
+        ry += h + G.pitch - G.rowH;
+      });
+      var d = sim.place(sim.box('tk-did', 'did' + (L.did && L.did.length ? ' on' : '') + (G.compact ? ' compact' : '')),
+        x + 12, cy + G.card - 10 - G.didH, w - 24, G.didH);
+      if (!d.firstChild) d.innerHTML = '<i>steps the tool worked out</i><span></span>';
+      d.lastChild.textContent = !L.did ? 'none yet: it works them out at each run'
+        : (L.did.length ? L.did.join(' · ') : 'none: everything already matches');
+
+      // the servers
+      G.w = G.lanes[0][2];
+      drawServer(sim, 'sc', s, s.sc, nm[0], G.lanes[0][0], G, G.lanes[0][1]);
+      G.w = G.lanes[1][2];
+      drawServer(sim, 'tk', s, s.tk, nm[1], G.lanes[1][0], G, G.lanes[1][1]);
+
+      if (sim.portrait) sim.place(sim.box('div', 'divider'), 20, 457, 600, 2);
+      else sim.place(sim.box('div', 'divider'), 599, 10, 2, 520);
+    },
+
+    intro: { caption: 'Two ways to describe the same server: steps to run on the left, the end result on the right. Both start clean.',
+      why: 'Imperative code lists operations and their order. Declarative code describes the state that should exist and leaves the operations to the tool. Both aim at the same server here: user app, nginx with one config line, nginx running.',
+      code: '' },
+    steps: [
+      { caption: 'Run both on a clean server: the script does steps 1-4, the tool finds 4 items missing. Same end result.',
+        why: 'On the clean start the script was written for, the difference is invisible: both servers end up the same. That is why a script tested once on a fresh machine looks as good as a declaration.',
+        code: 'sh setup.sh',
+        run: function (s, sim) { return runBoth(s, sim); } },
+      { caption: 'Run both again: the script stops at step 1, user app exists. The tool checks all 4 items: changed=0.',
+        why: 'The script does not look before it acts: step 1 assumes there is no user app, so the second run fails and steps 2-4 never run. The declaration is compared with the server on every run, so a finished server needs nothing.',
+        code: 'ansible-playbook site.yml   # changed=0',
+        run: function (s, sim) { return runBoth(s, sim); } },
+      { caption: 'Another starting point, web-3 and web-4: user app and nginx are there, but nginx is stopped, site.conf empty.',
+        why: 'Real servers rarely start clean: an older setup, a run that stopped halfway, a fix by hand. The effect of imperative steps depends on the starting point, so the same script can do something else on another server.',
+        code: '',
+        run: function (s) { newServer(s); } },
+      { caption: 'Run both: the script fails at step 1 and leaves nginx stopped. The tool does only what is missing: changed=2.',
+        why: 'The script assumed a clean server and breaks before doing anything useful. The tool compares item by item, keeps what is already right and fixes the rest, so another starting point still ends in the same end result.',
+        code: 'ansible-playbook site.yml   # changed=2',
+        run: function (s, sim) { return runBoth(s, sim); } },
+      { caption: 'New goal: nginx also listens on 8080. The declaration changes one line; the script needs new steps 5 and 6.',
+        why: 'In the declaration you edit the end result and nothing else. The script must say how to get from the old state to the new one: append a line, reload nginx. Those steps assume that steps 1-4 already ran on the server.',
+        code: 'copy: dest=site.conf content=\'listen 80; listen 8080;\'',
+        run: function (s) { changeGoal(s); } },
+      { caption: 'Run the new goal: steps 5-6 assume 1-4 ran, so web-3 gets only 8080 and the reload fails. web-4 converges.',
+        why: 'Which steps a server needs depends on what already ran on it, and the script cannot see that. The tool works out the steps from the difference: write site.conf, reload nginx. Try the buttons: new servers, the goal, more runs.',
+        code: 'sh add-8080.sh',
+        buttons: ['run', 'server', 'goal'],
+        run: function (s, sim) { return runBoth(s, sim); } }
+    ],
+    buttons: {
+      run: { label: 'Run both', caption: 'Both run once more, each on whatever its server has now.',
+        why: 'The script runs its steps from the top, or only the new steps right after a goal change. The tool compares every item with the server and changes only the difference.',
+        code: 'ansible-playbook site.yml',
+        run: async function (s, sim) { var out = await runBoth(s, sim, true); sayRun(s, sim, out); } },
+      server: { label: 'New server', caption: 'Both lanes get a new server with the same starting point.',
+        why: 'The starting points come in turn: half done, an older setup, clean. The script fits only the start it was written for; the declaration ends in the same end result from any of them.',
+        code: '',
+        run: function (s, sim) {
+          var st = newServer(s), nm = names(s);
+          sim.say('New servers ' + nm[0] + ' and ' + nm[1] + ': ' + st.what + '.', '');
+        } },
+      goal: { label: function (s) { return s.goal ? 'Goal: only port 80' : 'Goal: add port 8080'; },
+        caption: 'The goal changes. The servers stay as they are until the next run.',
+        why: 'The declaration changes one line. The script gets new steps that only fit servers where the earlier steps already ran, and the next run uses just those new steps.',
+        code: '',
+        run: function (s, sim) {
+          changeGoal(s);
+          sim.say(s.goal ? 'New goal: also listen on 8080. One line changes on the right; the script gets add-8080.sh, steps 5-6.'
+            : 'New goal: port 80 only. One line changes on the right; the script gets remove-8080.sh, steps 5-6.',
+            'copy: dest=site.conf content=\'' + GOAL[s.goal].join(' ') + '\'');
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

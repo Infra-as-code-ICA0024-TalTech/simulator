@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plans in pull requests · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.ctitle.compact { font-size: 26px; line-height: 36px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.col.live { border: 3px solid var(--edge); }
+.col.on { border-color: var(--accent); box-shadow: var(--ring); }
+.repo { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.rnote { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; text-align: right; overflow: hidden; }
+.mainrow { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); display: flex; align-items: center;
+  gap: 10px; padding: 0 10px; overflow: hidden; white-space: nowrap; }
+.mainrow.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.mainrow .sha { font-family: var(--font-mono); font-size: 16px; color: var(--muted); flex: none; }
+.mainrow .msg { font-size: 18px; color: var(--text); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tg { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid var(--edge); background: var(--edge); color: #ffffff; }
+.badge { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line-strong); color: var(--muted); background: var(--skip-bg); }
+.badge.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.badge.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.badge.info { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.badge.edge { border-color: var(--edge); background: var(--surface); color: var(--edge); }
+.pr { border: 2px solid var(--line-strong); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.pr.merged { background: var(--surface-2); border-color: var(--line); }
+.pr.cur { border-color: var(--edge); }
+.pr.on { border-color: var(--accent); box-shadow: var(--ring); }
+.pr .ph { position: absolute; left: 12px; right: 12px; top: 8px; height: 30px; display: flex; align-items: center; gap: 10px;
+  white-space: nowrap; }
+.pr .num { font-size: 20px; font-weight: 700; color: var(--edge); flex: none; }
+.pr .ti { font-size: 18px; color: var(--text); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pr.merged .ti, .pr.merged .num { color: var(--muted); }
+.pr .br { position: absolute; left: 12px; right: 12px; top: 40px; font-family: var(--font-mono); font-size: 14px; line-height: 20px;
+  color: var(--muted); white-space: nowrap; overflow: hidden; }
+.cmt { border: 2px solid var(--line); border-radius: 8px; background: var(--surface-2); display: flex; align-items: center; gap: 10px;
+  padding: 0 10px; font-size: 16px; line-height: 20px; white-space: nowrap; overflow: hidden; }
+.cmt .who { flex: none; width: 66px; font-weight: 700; color: var(--muted); }
+.cmt .who.bot { color: var(--accent-text); }
+.cmt .tx { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.cmt.cmd .tx { font-family: var(--font-mono); font-size: 15px; color: var(--edge); }
+.cmt.plan { border-color: var(--info); background: var(--info-bg); }
+.cmt.ok { border-color: var(--read); background: var(--read-bg); }
+.cmt.warn { border-color: var(--warn); background: var(--warn-bg); }
+.cmt.warn .tx { color: var(--warn); font-weight: 700; }
+.status { font-size: 16px; font-weight: 700; line-height: 30px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.sub { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; text-align: center; overflow: hidden; }
+.sub.mono { font-family: var(--font-mono); color: var(--edge); }
+.box { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); padding: 6px 12px; overflow: hidden;
+  white-space: nowrap; }
+.box .lab { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; line-height: 22px;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.box .lab .badge { text-transform: none; letter-spacing: 0; }
+.box .v { font-family: var(--font-mono); font-size: 17px; line-height: 24px; color: var(--edge); margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; }
+.box .v.plain { font-family: var(--font-sans); font-size: 15px; color: var(--muted); }
+.box.cred { border-color: var(--info); background: var(--info-bg); }
+.box.cred .lab { color: var(--info); }
+.box.lock { border-color: var(--edge); }
+.box.none { border-style: dashed; background: transparent; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; color: var(--muted); }
+.box.on, .box.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.bucket { border: 3px solid var(--edge); border-radius: 12px; background: var(--surface); padding: 10px 14px; overflow: hidden; }
+.bucket.none { border: 2px dashed var(--line-strong); background: transparent; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; color: var(--muted); white-space: nowrap; }
+.bucket.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.bucket .bn { font-size: 24px; font-weight: 700; color: var(--edge); line-height: 30px; }
+.bucket .bn span { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.bucket .row { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; line-height: 22px; margin-top: 10px;
+  color: var(--muted); white-space: nowrap; }
+.bucket .row b { font-family: var(--font-mono); font-weight: 400; font-size: 16px; color: var(--text); padding: 0 6px; border-radius: 5px;
+  border: 2px solid transparent; overflow: hidden; text-overflow: ellipsis; }
+.bucket .row b.hot { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.wire { background: var(--line-strong); }
+.wire.dash { background: repeating-linear-gradient(90deg, var(--line-strong) 0 8px, transparent 8px 14px); }
+.wire.dash.v { background: repeating-linear-gradient(180deg, var(--line-strong) 0 8px, transparent 8px 14px); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.l { border-width: 8px 13px 8px 0; border-right-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.u { border-width: 0 8px 13px 8px; border-bottom-color: currentColor; }
+.ah.on { color: var(--accent); }
+.wl { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 20px; text-align: center; white-space: nowrap; }
+.wl.on { color: var(--accent-text); }
+.wl.left { text-align: right; }
+.wl.right { text-align: left; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var SHAS = ['3f9c2ab', 'b7e2a41', 'c9d04e1', 'e15a7f3', '4a8b0d2', '91c6e3f', 'd02f5b8', '7e4a1c9', 'a6d3f20', '58b1e7c'];
+  var VALUES = { Purpose: ['logs', 'docs', 'media', 'site'], Team: ['web', 'data', 'payments'] };
+  var TAGS = ['Purpose', 'Team'];
+  var RESOURCES = 4;   // random_id, bucket, versioning, public access block
+  var STATUS = { idle: ['', 'listening for webhooks'], hook: ['busy', 'webhook received'], checkout: ['busy', 'checking out branch'],
+    plan: ['busy', 'terraform plan'], apply: ['busy', 'terraform apply'], post: ['busy', 'posting a comment'],
+    locked: ['warn', 'refused: project locked'], unlock: ['busy', 'deleting lock and plan'] };
+
+  function sha(n) { return n < SHAS.length ? SHAS[n] : ('000000' + ((n * 2654435761) >>> 0).toString(16)).slice(-7); }
+  function fresh() {
+    return {
+      main: { sha: sha(0), msg: 'Add stack hello', tags: { Purpose: 'demo' }, merges: 0 },
+      prs: [], n: 0, shaN: 1, cloud: null, cloudFrom: null, resources: 0,
+      lock: null, saved: null, atl: 'idle', branch: null, wires: {}, hot: {}, act: null, free: false,
+      picks: { Purpose: 0, Team: 0 }
+    };
+  }
+  function copy(t) { var o = {}; Object.keys(t).forEach(function (k) { o[k] = t[k]; }); return o; }
+  function withChange(tags, ch) { var o = copy(tags); o[ch.tag] = ch.value; return o; }
+  function same(a, b) { return TAGS.every(function (k) { return (a[k] || null) === (b[k] || null); }); }
+  function openPrs(s) { return s.prs.filter(function (p) { return p.status === 'open'; }); }
+  function byN(s, n) { return s.prs.filter(function (p) { return p.n === n; })[0] || null; }
+  /* The PR the buttons act on: the one holding the lock, otherwise the oldest open one. */
+  function target(s) {
+    var open = openPrs(s), holder = s.lock && byN(s, s.lock);
+    return holder && holder.status === 'open' ? holder : open[0] || null;
+  }
+  /* At most two PR cards: the open ones, then the most recent merged ones. */
+  function shown(s) {
+    var open = openPrs(s), merged = s.prs.filter(function (p) { return p.status !== 'open'; });
+    var room = 2 - Math.min(2, open.length), list = open.slice(0, 2).concat(room ? merged.slice(-room) : []);
+    return list.sort(function (a, b) { return a.n - b.n; });
+  }
+
+  function newPr(s, ch) {
+    var n = ++s.n, pr = { n: n, change: ch, title: ch.tag + ' tag: ' + ch.value, branch: ch.tag.toLowerCase() + '-' + ch.value,
+      status: 'open', comments: [], applied: false, waiting: false };
+    s.prs.push(pr);
+    return pr;
+  }
+  function nextChange(s) {
+    var tag = TAGS[s.n % 2], list = VALUES[tag], v;
+    for (var i = 0; i < list.length; i++) {
+      v = list[s.picks[tag]++ % list.length];
+      if (v !== s.main.tags[tag]) break;
+    }
+    return { tag: tag, value: v };
+  }
+  function say(pr, who, text, kind) { pr.comments.push({ who: who, t: text, k: kind || '' }); }
+  function planLine(p) {
+    return 'Plan: ' + p.add + ' to add, ' + p.chg + ' to change, 0 to destroy.';
+  }
+
+  /* A webhook reaches Atlantis: autoplan on open, or an "atlantis plan" comment. */
+  async function plan(s, sim, pr, fast) {
+    var w = fast ? 480 : 750;
+    s.act = pr.n; s.hot = {}; s.atl = 'hook'; s.wires = { hook: true };
+    sim.render(); await sim.wait(w);
+    if (s.lock && s.lock !== pr.n) {
+      s.atl = 'locked'; s.wires = {};
+      sim.render(); await sim.wait(w);
+      s.atl = 'post'; s.wires = { post: true }; pr.waiting = true;
+      say(pr, 'atlantis', 'Locked by PR #' + s.lock + ': stacks/hello, default', 'warn');
+      sim.render(); await sim.wait(w);
+      s.atl = 'idle'; s.wires = {}; s.act = null;
+      return { locked: s.lock };
+    }
+    s.atl = 'checkout'; s.branch = pr.branch; s.wires = {};
+    sim.render(); await sim.wait(w * 0.8);
+    s.atl = 'plan'; s.wires = { read: true }; s.lock = pr.n; s.hot = { lock: true }; s.reading = true;
+    sim.render(); await sim.wait(w * 1.2);
+    var want = withChange(s.main.tags, pr.change);
+    var p = !s.cloud ? { add: RESOURCES, chg: 0 } : { add: 0, chg: same(want, s.cloud.tags) ? 0 : 1 };
+    p.pr = pr.n; p.want = want;
+    s.saved = p; s.reading = false; pr.waiting = false;
+    s.atl = 'post'; s.wires = { post: true }; s.hot = { plan: true };
+    say(pr, 'atlantis', p.add || p.chg ? planLine(p) : 'Plan: no changes.', 'plan');
+    sim.render(); await sim.wait(w);
+    s.atl = 'idle'; s.wires = {}; s.act = null; s.branch = null;
+    return p;
+  }
+
+  /* An "atlantis apply" comment: apply the saved plan of this PR with the server's credentials. */
+  async function apply(s, sim, pr, fast) {
+    var w = fast ? 480 : 750;
+    s.act = pr.n; s.hot = {};
+    say(pr, 'reviewer', 'atlantis apply', 'cmd');
+    sim.render(); await sim.wait(w * 0.6);
+    s.atl = 'hook'; s.wires = { hook: true };
+    sim.render(); await sim.wait(w);
+    var p = s.saved && s.saved.pr === pr.n ? s.saved : null;
+    if (!p) {
+      s.atl = 'post'; s.wires = { post: true };
+      say(pr, 'atlantis', 'No saved plan. Comment atlantis plan first.', 'warn');
+      sim.render(); await sim.wait(w);
+      s.atl = 'idle'; s.wires = {}; s.act = null;
+      return null;
+    }
+    s.atl = 'apply'; s.wires = { apply: true }; s.branch = pr.branch;
+    sim.render(); await sim.wait(w * 0.8);
+    var was = s.cloud, before = was ? was.tags : {};
+    s.cloud = { tags: copy(p.want) }; s.resources = RESOURCES; s.cloudFrom = pr.n;
+    s.hot = { bucket: !was, state: !was };
+    TAGS.forEach(function (k) { if (was && (before[k] || null) !== (p.want[k] || null)) s.hot['tag:' + k] = true; });
+    sim.render(); await sim.wait(w * 1.2);
+    s.saved = null; pr.applied = true;
+    s.atl = 'post'; s.wires = { post: true };
+    say(pr, 'atlantis', 'Apply complete! ' + p.add + ' added, ' + p.chg + ' changed.', 'ok');
+    sim.render(); await sim.wait(w);
+    s.atl = 'idle'; s.wires = {}; s.act = null; s.branch = null;
+    return p;
+  }
+
+  /* Merge on the Git host; the "closed" webhook makes Atlantis delete the PR's lock and plans. */
+  async function merge(s, sim, pr, fast) {
+    var w = fast ? 480 : 750;
+    s.act = pr.n; s.hot = {};
+    pr.status = 'merged';
+    s.main = { sha: sha(s.shaN++), msg: 'Merge PR #' + pr.n, tags: withChange(s.main.tags, pr.change), merges: s.main.merges + 1 };
+    s.hot = { main: true };
+    sim.render(); await sim.wait(w);
+    s.atl = 'hook'; s.wires = { hook: true };
+    sim.render(); await sim.wait(w);
+    var held = s.lock === pr.n;
+    s.atl = 'unlock'; s.wires = {};
+    if (held) { s.lock = null; s.hot.lock = true; }
+    if (s.saved && s.saved.pr === pr.n) s.saved = null;
+    sim.render(); await sim.wait(w * 0.8);
+    s.atl = 'post'; s.wires = { post: true };
+    say(pr, 'atlantis', held ? 'Merged. Lock and plans deleted.' : 'Merged. No lock to delete.', '');
+    sim.render(); await sim.wait(w);
+    s.atl = 'idle'; s.wires = {}; s.act = null;
+    return { held: held };
+  }
+
+  /* How main compares with what runs in the cloud. */
+  function mainVsCloud(s) {
+    if (!s.cloud && !s.main.merges) return ['', 'not applied yet'];
+    if (s.cloud && same(s.main.tags, s.cloud.tags)) return ['read', 'matches cloud'];
+    var from = s.cloudFrom && byN(s, s.cloudFrom);
+    if (from && from.status === 'open') return ['warn', 'cloud has PR #' + from.n];
+    return ['warn', 'ahead of cloud'];
+  }
+  function prBadge(s, pr) {
+    if (pr.status === 'merged') return ['edge', 'merged'];
+    if (s.saved && s.saved.pr === pr.n) return ['info', 'planned'];
+    if (pr.applied) return ['read', 'applied'];
+    if (pr.waiting) return ['warn', 'waiting'];
+    return ['', 'open'];
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true,
+      titles: [[20, 440, 4], [550, 270, 4], [910, 270, 4]],
+      git: [20, 50, 440, 484], atl: [550, 50, 270, 484], cloud: [910, 50, 270, 484],
+      mainY: 38, cardY: 98, cardH: 182, cardGap: 14, cmY: 70, cmP: 36,
+      A: { status: 16, br: 60, cred: 102, credH: 66, lock: 200, plan: 300, boxH: 70, needs: 446 },
+      C: { bucket: 16, bucketH: 236, state: 268, stateH: 70, note: 446 } };
+    return { land: false,
+      titles: [[10, 620, 0], [10, 280, 514], [350, 280, 514]],
+      git: [10, 40, 620, 454], atl: [10, 556, 280, 310], cloud: [350, 556, 280, 310],
+      mainY: 36, cardY: 90, cardH: 172, cardGap: 10, cmY: 66, cmP: 34,
+      A: { status: 10, br: 48, cred: 74, credH: 60, lock: 142, plan: 212, boxH: 62, needs: 282 },
+      C: { bucket: 12, bucketH: 196, state: 222, stateH: 66, note: 0 } };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+  function text(el, t) { return html(el, esc(t)); }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* An arrow from (x1,y1) to (x2,y2), horizontal or vertical, with a head at the end. */
+  function wire(sim, key, x1, y1, x2, y2, on, dash, label, lx, ly, lw, align) {
+    var cls = on ? ' on' : '';
+    if (y1 === y2) {
+      var r = x2 > x1, a = Math.min(x1, x2), b = Math.max(x1, x2);
+      sim.place(sim.box(key, 'wire' + (dash ? ' dash' : '') + cls), r ? a : a + 12, y1 - 1.5, b - a - 12, 3);
+      sim.place(sim.box(key + '-h', 'ah ' + (r ? 'r' : 'l') + cls), r ? b - 13 : a, y1 - 8);
+    } else {
+      var d = y2 > y1, t = Math.min(y1, y2), e = Math.max(y1, y2);
+      sim.place(sim.box(key, 'wire' + (dash ? ' dash v' : '') + cls), x1 - 1.5, d ? t : t + 12, 3, e - t - 12);
+      sim.place(sim.box(key + '-h', 'ah ' + (d ? 'd' : 'u') + cls), x1 - 8, d ? e - 13 : t);
+    }
+    if (label) sim.place(sim.box(key + '-l', 'wl' + (align ? ' ' + align : '') + cls), lx, ly, lw, 20).textContent = label;
+  }
+
+  function drawGit(sim, s, G) {
+    var R = G.git, x = R[0], y = R[1], w = R[2], h = R[3];
+    sim.place(sim.box('git', 'col'), x, y, w, h);
+    sim.place(sim.box('repo', 'repo'), x + 14, y + 10, 200, 20).textContent = 'repo network-infra';
+    sim.place(sim.box('rnote', 'rnote'), x + w - 254, y + 10, 240, 20).textContent = 'people: Git access, no cloud keys';
+    var mv = mainVsCloud(s);
+    html(sim.place(sim.box('main', 'mainrow' + (s.hot.main ? ' hot' : '')), x + 12, y + G.mainY, w - 24, 46),
+      '<span class="tg">main</span><span class="sha">' + s.main.sha + '</span><span class="msg">' + esc(s.main.msg) +
+      '</span><span class="badge ' + mv[0] + '">' + mv[1] + '</span>');
+    var cur = s.free ? target(s) : null;
+    shown(s).forEach(function (pr, i) {
+      var cy = y + G.cardY + i * (G.cardH + G.cardGap), b = prBadge(s, pr);
+      var cls = 'pr' + (pr.status === 'merged' ? ' merged' : '') + (s.act === pr.n ? ' on' : cur === pr ? ' cur' : '');
+      html(sim.place(sim.box('pr-' + pr.n, cls), x + 12, cy, w - 24, G.cardH),
+        '<div class="ph"><span class="num">#' + pr.n + '</span><span class="ti">' + esc(pr.title) + '</span><span class="badge ' +
+        b[0] + '">' + b[1] + '</span></div><div class="br">' + esc(pr.branch) + ' -> main, changes stacks/hello</div>');
+      var list = pr.comments, from = Math.max(0, list.length - 3);
+      list.slice(from).forEach(function (c, j) {
+        var bot = c.who === 'atlantis';
+        html(sim.place(sim.box('cm-' + pr.n + '-' + (from + j), 'cmt ' + c.k), x + 24, cy + G.cmY + j * G.cmP, w - 48, 30),
+          '<span class="who' + (bot ? ' bot' : '') + '">' + c.who + '</span><span class="tx">' + esc(c.t) + '</span>');
+      });
+    });
+    if (!s.prs.length) {
+      sim.place(sim.box('nopr', 'bucket none'), x + 12, y + G.cardY, w - 24, G.cardH).textContent = 'no pull requests yet';
+    }
+  }
+
+  function drawAtlantis(sim, s, G) {
+    var R = G.atl, x = R[0], y = R[1], w = R[2], A = G.A, st = STATUS[s.atl];
+    var busy = st[0] === 'busy';
+    sim.place(sim.box('atl', 'col' + (busy ? ' on' : '')), x, y, w, R[3]);
+    sim.place(sim.box('a-st', 'status ' + st[0]), x + 12, y + A.status, w - 24, 34).textContent =
+      s.atl === 'locked' ? 'refused: locked by PR #' + s.lock : st[1];
+    sim.place(sim.box('a-br', 'sub mono'), x + 10, y + A.br, w - 20, 20).textContent = s.branch ? 'branch ' + s.branch : 'no branch checked out';
+    var useCred = s.atl === 'plan' || s.atl === 'apply';
+    html(sim.place(sim.box('a-cred', 'box cred' + (useCred ? ' on' : '')), x + 12, y + A.cred, w - 24, A.credH),
+      '<div class="lab">cloud credentials</div><div class="v plain">only on this server</div>');
+    var L = s.lock && byN(s, s.lock);
+    if (L) {
+      html(sim.place(sim.box('a-lock', 'box lock' + (s.hot.lock ? ' hot' : '')), x + 12, y + A.lock, w - 24, A.boxH),
+        '<div class="lab">lock<span class="badge edge">PR #' + L.n + '</span></div><div class="v">stacks/hello, default</div>');
+    } else {
+      text(sim.place(sim.box('a-lock', 'box none' + (s.hot.lock ? ' hot' : '')), x + 12, y + A.lock, w - 24, A.boxH), 'no locks');
+    }
+    var P = s.saved;
+    if (P) {
+      html(sim.place(sim.box('a-plan', 'box' + (s.hot.plan ? ' hot' : '')), x + 12, y + A.plan, w - 24, A.boxH),
+        '<div class="lab">saved plan<span class="badge info">PR #' + P.pr + '</span></div><div class="v">' +
+        (P.add ? P.add + ' to add' : P.chg ? P.chg + ' to change' : 'no changes') + '</div>');
+    } else {
+      text(sim.place(sim.box('a-plan', 'box none'), x + 12, y + A.plan, w - 24, A.boxH), 'no saved plan');
+    }
+    sim.place(sim.box('a-needs', 'sub'), x + 10, y + A.needs, w - 20, 20).textContent = 'apply needs a mergeable PR';
+  }
+
+  function drawCloud(sim, s, G) {
+    var R = G.cloud, x = R[0], y = R[1], w = R[2], C = G.C;
+    sim.place(sim.box('cloud', 'col live' + (s.atl === 'apply' || s.reading ? ' on' : '')), x, y, w, R[3]);
+    if (!s.cloud) {
+      text(sim.place(sim.box('bucket', 'bucket none'), x + 12, y + C.bucket, w - 24, C.bucketH), 'no bucket yet');
+    } else {
+      var t = s.cloud.tags, rows = [['versioning', 'on'], ['public access', 'blocked']];
+      TAGS.forEach(function (k) { if (t[k]) rows.push([k, t[k], s.hot['tag:' + k]]); });
+      html(sim.place(sim.box('bucket', 'bucket' + (s.hot.bucket ? ' hot' : '')), x + 12, y + C.bucket, w - 24, C.bucketH),
+        '<div class="bn">hello<span>S3 bucket</span></div>' + rows.map(function (r) {
+          return '<div class="row"><span>' + r[0] + '</span><b' + (r[2] ? ' class="hot"' : '') + '>' + esc(r[1]) + '</b></div>';
+        }).join(''));
+    }
+    html(sim.place(sim.box('state', 'box' + (s.hot.state ? ' hot' : s.reading ? ' on' : '')), x + 12, y + C.state, w - 24, C.stateH),
+      '<div class="lab">state stacks/hello</div><div class="v">' + s.resources + ' resources</div>');
+    if (C.note) sim.place(sim.box('c-note', 'sub'), x + 10, y + C.note, w - 20, 20).textContent = 'changed only through Atlantis';
+  }
+
+  Sim.create({
+    id: 'atlantis-pr',
+    size: [1200, 540],
+    portrait: [640, 870],
+    autoDelay: 3200,
+    recap: {
+      remember: 'A server near the infrastructure plans every pull request, posts the plan as a comment, applies it with its own credentials when someone comments <code>atlantis apply</code>, and locks the project so two plans cannot race on the same state.',
+      mistake: 'Merging before apply. If the apply then fails, main describes infrastructure that does not exist. Apply first, merge after (the apply status can be a required check). Also: applying from a laptop on the side, which skips the lock and the audit trail.',
+      simplified: 'One project, one workspace, no merge conflicts; PR #2 is planned as if merged with main (the merge checkout strategy). A real server also needs a Git host token, a webhook secret and a list of who may run commands. atlantis unlock frees a lock by hand.',
+      lecture: 'Lecture 10'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      [['Git hosting', 'main and pull requests'], ['Atlantis', 'near the cloud'], ['Cloud', 'AWS account']].forEach(function (t, i) {
+        var T = G.titles[i], sub = G.land || i === 0 ? '<span>' + t[1] + '</span>' : '';
+        html(sim.place(sim.box('t' + i, 'ctitle' + (G.land || i === 0 ? '' : ' compact')), T[0] + 4, T[2], T[1] - 4, 40), t[0] + sub);
+      });
+      drawGit(sim, s, G);
+      drawAtlantis(sim, s, G);
+      drawCloud(sim, s, G);
+      var g = G.git, a = G.atl, c = G.cloud, W = s.wires;
+      if (G.land) {
+        var gx = g[0] + g[2], gap = a[0] - gx;
+        wire(sim, 'w-hook', gx + 4, 250, a[0] - 4, 250, W.hook, false, 'webhook', gx, 222, gap);
+        wire(sim, 'w-post', a[0] - 4, 290, gx + 4, 290, W.post, true, 'comments', gx, 298, gap);
+      } else {
+        var gy = g[1] + g[3];
+        wire(sim, 'w-hook', 200, gy + 4, 200, a[1] - 4, W.hook, false, 'webhook', 100, gy + 8, 90, 'left');
+        wire(sim, 'w-post', 270, a[1] - 4, 270, gy + 4, W.post, true, 'comments', 280, gy + 8, 100, 'right');
+      }
+      var ax = a[0] + a[2], cg = c[0] - ax, wy = G.land ? 250 : a[1] + 110;
+      wire(sim, 'w-apply', ax + 4, wy, c[0] - 4, wy, W.apply, false, 'applies', ax, wy - 28, cg);
+      wire(sim, 'w-read', c[0] - 4, wy + 40, ax + 4, wy + 40, W.read, true, 'reads', ax, wy + 48, cg);
+    },
+
+    intro: { caption: 'Nobody applies from a laptop here. Atlantis runs near the cloud, holds its credentials and listens to pull requests.',
+      why: 'People only need access to Git. The server that runs terraform plan and apply sits next to the infrastructure and keeps the cloud credentials. The Git host tells it about every pull request event with a webhook. main holds stacks/hello, not applied yet.',
+      code: 'atlantis server --repo-allowlist=github.com/example/network-infra' },
+    steps: [
+      { caption: 'PR #1 changes stacks/hello. Atlantis gets the webhook, plans the branch, comments 4 to add and locks the project.',
+        why: 'The plan appears in the pull request, next to the code change, before anything is touched. 4 to add, because the bucket does not exist yet. The lock on stacks/hello, workspace default, belongs to PR #1 until it is merged or closed.',
+        code: 'autoplan: { when_modified: ["*.tf", "*.tfvars"] }   # atlantis.yaml',
+        run: async function (s, sim) {
+          var pr = newPr(s, { tag: 'Purpose', value: 'site' });
+          s.act = pr.n; sim.render(); await sim.wait(900);
+          await plan(s, sim, pr);
+        } },
+      { caption: 'PR #2 also changes stacks/hello. Atlantis refuses to plan it: the project is locked by PR #1.',
+        why: 'Two plans of the same state would race: whichever applies second would work from an outdated plan. The lock makes PR #2 wait. Other projects, in other directories or workspaces, can still be planned in parallel.',
+        code: '',
+        run: async function (s, sim) {
+          var pr = newPr(s, { tag: 'Team', value: 'payments' });
+          s.act = pr.n; s.hot = {}; sim.render(); await sim.wait(900);
+          await plan(s, sim, pr);
+        } },
+      { caption: 'A reviewer reads the plan and comments atlantis apply. Atlantis applies the saved plan with its own credentials.',
+        why: 'Atlantis applies exactly the plan that was reviewed and posts the result. apply is allowed only while the PR is mergeable (apply_requirements): no conflicts, and the required checks and reviews pass.',
+        code: 'atlantis apply',
+        run: function (s, sim) { return apply(s, sim, byN(s, 1)); } },
+      { caption: 'PR #1 is merged. main now matches what was applied, and Atlantis releases the lock on stacks/hello.',
+        why: 'Apply before merge: if the apply fails, main stays unchanged and the PR stays open for a fix, so main keeps matching what really runs. The PR thread, with the plan, the review and the apply output, is the audit trail of the change.',
+        code: 'gh pr merge 1',
+        run: function (s, sim) { return merge(s, sim, byN(s, 1)); } },
+      { caption: 'Someone comments atlantis plan on PR #2. It plans now, against the new state: 1 to change, a tag in place.',
+        why: 'The new plan starts from the state PR #1 left behind, so it shows only the tag update, and PR #2 now holds the lock. Try the buttons: they act on the PR with the dark border, the one holding the lock or else the oldest open one.',
+        code: 'atlantis plan',
+        buttons: ['open', 'plan', 'apply', 'merge'],
+        run: async function (s, sim) {
+          var pr = byN(s, 2);
+          s.hot = {}; say(pr, 'author', 'atlantis plan', 'cmd');
+          s.act = pr.n; sim.render(); await sim.wait(600);
+          await plan(s, sim, pr);
+          s.free = true;
+        } }
+    ],
+    buttons: {
+      open: { label: 'Open PR', caption: 'You open a pull request that changes stacks/hello.',
+        why: 'A pull request that touches stacks/hello gets a plan on its own (autoplan), unless another PR holds the lock. Then it waits, and someone comments atlantis plan once the lock is free.',
+        code: 'gh pr create --fill',
+        run: async function (s, sim) {
+          if (openPrs(s).length >= 2) { sim.say('Two pull requests are open already. Apply and merge one, or merge one, first.'); return; }
+          var pr = newPr(s, nextChange(s));
+          s.act = pr.n; s.hot = {}; sim.render(); await sim.wait(500);
+          var r = await plan(s, sim, pr, true);
+          sim.say(r.locked ? 'PR #' + pr.n + ' opened. Atlantis did not plan it: stacks/hello is locked by PR #' + r.locked + '.' :
+            'PR #' + pr.n + ' opened. Atlantis planned it, ' + (r.add ? r.add + ' to add' : r.chg ? r.chg + ' to change' : 'no changes') +
+            ', and locked stacks/hello.');
+        } },
+      plan: { label: 'Comment plan', caption: 'Someone comments atlantis plan on the pull request.',
+        why: 'atlantis plan plans the PR again, for example after new commits or after the lock was released. The saved plan replaces the previous one, and the PR keeps or takes the lock.',
+        code: 'atlantis plan',
+        run: async function (s, sim) {
+          var pr = target(s);
+          if (!pr) { sim.say('There is no open pull request to comment on. Open one first.'); return; }
+          s.hot = {}; say(pr, 'author', 'atlantis plan', 'cmd');
+          s.act = pr.n; sim.render(); await sim.wait(400);
+          var r = await plan(s, sim, pr, true);
+          sim.say('Atlantis planned PR #' + pr.n + ': ' + (r.add ? r.add + ' to add' : r.chg ? r.chg + ' to change' :
+            'no changes, the cloud already matches') + '. PR #' + pr.n + ' holds the lock.');
+        } },
+      apply: { label: 'Comment apply', caption: 'A reviewer comments atlantis apply on the pull request.',
+        why: 'atlantis apply needs a saved plan of this PR, and the PR must be mergeable. Atlantis applies that plan with the server credentials and posts the result. The lock stays until the merge.',
+        code: 'atlantis apply',
+        run: async function (s, sim) {
+          var pr = target(s);
+          if (!pr) { sim.say('There is no open pull request to comment on. Open one first.'); return; }
+          var r = await apply(s, sim, pr, true);
+          sim.say(r ? 'Atlantis applied the saved plan of PR #' + pr.n + ' (' + (r.add ? r.add + ' added' : r.chg + ' changed') +
+            '). Merge it to bring main up to date.' :
+            'PR #' + pr.n + ' has no saved plan, so Atlantis applied nothing. Comment atlantis plan first.');
+        } },
+      merge: { label: 'Merge', caption: 'You merge the pull request into main.',
+        why: 'Merging deletes the lock and the unapplied plans of the PR. Merging before apply leaves main ahead of the cloud, so teams often make the apply status a required check before merge.',
+        code: '',
+        run: async function (s, sim) {
+          var pr = target(s);
+          if (!pr) { sim.say('There is no open pull request to merge. Open one first.'); return; }
+          sim.say(null, 'gh pr merge ' + pr.n);
+          var r = await merge(s, sim, pr, true), mv = mainVsCloud(s);
+          sim.say('PR #' + pr.n + ' merged' + (mv[0] === 'read' ? ': main matches the cloud' :
+            ' without apply: main is now ahead of the cloud') + (r.held ? ', and the lock is released.' : '.'));
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

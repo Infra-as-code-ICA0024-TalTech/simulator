@@ -9,7 +9,7 @@ serve the folder. The look is the eXtreme Automation (XA) design system, light o
 self-hosted in `assets/fonts/` (SIL Open Font License, see `assets/fonts/OFL.txt`).
 
 ```
-index.html          start page: the simulations in six groups, one card each, built from the registry
+index.html          start page: the simulations in seven groups, one card each, built from the registry
 assets/sims.js      the registry: groups (SIM_GROUPS), then per sim id, group, title, one-line idea, lecture, status, card icon
 assets/frame.css    XA colour tokens, the frame, the start page
 assets/frame.js     the frame: top bar, stage, caption, why line, buttons, step engine, keyboard
@@ -17,20 +17,32 @@ assets/logo.svg     the XA logo used in the top bar
 assets/icons/       tool logos used beside code snippets (sources in NOTICE.txt)
 sims/<id>.html      one simulation per file
 tests/test_page.py  static checks (run: python3 tests/test_page.py)
+tools/record.py     records sims/<id>.gif (companion GIF) and sims/<id>.png (card poster); not in git, made by the build
 ```
 
 In a simulation: Right arrow or Space = next step, Left arrow = step back, R = reset, A = auto-play, 1-4 = the visible
 buttons, Esc = back to all simulations; the top bar has Prev, All sims and Next. The (i) button in the top bar opens the recap: Remember, Common mistake, Simplified here, Lecture.
 
 Shortcuts: the `justfile` wraps these commands for [just](https://just.systems). `just` lists the recipes:
-`just serve` (http://127.0.0.1:8000), `just test` (the page checks), `just ci` (page checks, then the Pages
+`just serve` (http://127.0.0.1:8000), `just test` (the page checks), `just gifs` (the companion GIFs), `just ci` (page checks, then the Pages
 build into `public/`), `just clean`.
+
+## Companion GIFs
+
+Every ready sim gets a companion GIF, `sims/<id>.gif`: a simplified, looping recording of its story for slides,
+Moodle or chat. It shows only the title, the step counter, the drawing and the caption (no why line, buttons or code
+line), plays every step at 10 frames per second and holds each finished step long enough to read its caption. The
+last frame, smaller, is the card poster `sims/<id>.png`; the start page shows it on the card and plays the GIF on
+hover. `tools/record.py` (a uv script: Playwright and Pillow) opens each sim from disk in headless Chromium and
+records it. The Pages build runs it, so the published files always match the sims; they are not committed.
+Locally: `just gifs` (all) or `just gifs idempotence push-pull`, about 15 seconds per sim. Published at
+`https://<site>/sims/<id>.gif`.
 
 ## How to add a simulation
 
-1. Pick its entry in `assets/sims.js` (all 14 planned ones are there; not built yet = `status: 'coming'`). The `id`
+1. Pick its entry in `assets/sims.js` (all 19 planned ones are there; not built yet = `status: 'coming'`). The `id`
    is the file name: `sims/<id>.html`. `group` is its section on the start page (`concepts`, `images`, `servers`,
-   `resources`, `modularity`, `workflows`); keep a group's entries together, because the order is also the order of
+   `resources`, `modularity`, `workflows`, `kubernetes`); keep a group's entries together, because the order is also the order of
    the "next sim" links. `lecture` is the number of the lecture that taught the concept first or most fully.
 2. Copy a finished sim from `sims/` to `sims/<id>.html`. Keep the `<head>` as is (it loads `../assets/frame.css`,
    `../assets/sims.js`, `../assets/frame.js`); change the `<title>`, the sim's own `<style>` and the script.
@@ -75,6 +87,7 @@ build into `public/`), `just clean`.
 - 1280x720 on every step and button: no scrolling, the bottom bar fits with the "why".
 - 1920x1080 and phone width (390x844); step back from every step; Auto to the end; every button.
 - Opened over `http://` and straight from disk (`file://`), no console errors, no network requests.
+- `just gifs <id>` records it without errors; the GIF shows every step and its captions fit.
 
 ## Publishing
 

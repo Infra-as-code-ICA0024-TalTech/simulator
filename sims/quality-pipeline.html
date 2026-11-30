@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checks in order · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.ctitle.lane { font-size: 24px; line-height: 34px; }
+.ctitle.lane span { font-size: 17px; }
+.chg { border: 2px solid var(--line-strong); border-radius: 999px; background: var(--surface); display: flex; align-items: center;
+  gap: 10px; padding: 0 6px 0 6px; overflow: hidden; white-space: nowrap; }
+.chg .wh { flex: none; font-size: 14px; font-weight: 700; line-height: 24px; padding: 0 10px; border-radius: 999px;
+  background: var(--edge); color: #ffffff; }
+.chg .wh.local { background: var(--m3); }
+.chg .tx { font-size: 18px; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chg.idle .tx { color: var(--muted); }
+.card { background: var(--surface); border: 2px solid var(--line-strong); border-radius: 14px; }
+.card.run { border-color: var(--accent); box-shadow: var(--ring); }
+.card.pass { border-color: var(--read); }
+.card.fail { border: 3px solid var(--bad); background: var(--bad-bg); }
+.card.skip { border-style: dashed; background: var(--surface-2); }
+.card.off { border-style: dashed; background: var(--surface-2); opacity: .55; }
+.cn { font-size: 22px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 30px; overflow: hidden; }
+.cn i { font-style: normal; font-weight: 400; color: var(--muted); margin-right: 8px; }
+.cn.sm { font-size: 20px; }
+.cd { font-size: 15px; line-height: 19px; color: var(--muted); overflow: hidden; }
+.cd.one { white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.du { font-family: var(--font-mono); font-size: 30px; font-weight: 700; line-height: 40px; color: var(--edge); white-space: nowrap; }
+.du.slow { color: var(--warn); }
+.du.sm { font-size: 22px; line-height: 30px; }
+.co { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+.co.paid { color: var(--warn); font-weight: 700; }
+.st { font-size: 15px; font-weight: 700; line-height: 24px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.st.run { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.st.pass { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.st.fail { border-color: var(--bad); background: var(--bad); color: #ffffff; }
+.caught { border: 2px dashed var(--bad); border-radius: 9px; background: var(--surface); color: var(--bad); overflow: hidden;
+  font-size: 15px; font-weight: 700; line-height: 18px; text-align: center; padding: 3px 6px; }
+.caught i { display: block; font-style: normal; font-weight: 400; font-size: 12px; line-height: 15px; color: var(--muted); }
+.caught.row { text-align: left; white-space: nowrap; line-height: 20px; padding: 2px 10px; text-overflow: ellipsis; }
+.caught.row i { display: inline; font-size: 14px; margin-right: 6px; }
+.caught.new { border-style: solid; background: var(--bad-bg); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 12px; border-left-color: currentColor; }
+.br { background: var(--line-strong); }
+.br.on { background: var(--accent); }
+.bl { font-size: 16px; color: var(--muted); line-height: 22px; white-space: nowrap; text-align: center; overflow: hidden; }
+.bl b { color: var(--edge); }
+.bl.on, .bl.on b { color: var(--accent-text); }
+.bl.v { display: flex; align-items: center; justify-content: center; }
+.bl.v span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.track { background: var(--surface-2); border: 2px solid var(--line); border-radius: 6px; }
+.seg { border-radius: 3px; background: var(--read-bg); border: 2px solid var(--read); }
+.seg.run { background: var(--info-bg); border-color: var(--info); }
+.seg.fail { background: var(--bad-bg); border-color: var(--bad); }
+.tk { font-size: 14px; color: var(--muted); line-height: 18px; white-space: nowrap; text-align: center; }
+.mk { background: var(--edge); }
+.mk.bad { background: var(--bad); }
+.mk.read { background: var(--read); }
+.ml { font-size: 16px; font-weight: 700; line-height: 28px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--info); background: var(--info-bg); color: var(--info); overflow: hidden; }
+.ml.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.ml.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.rl { font-size: 20px; font-weight: 700; color: var(--edge); line-height: 26px; white-space: nowrap; }
+.rl span { display: block; font-size: 14px; font-weight: 400; color: var(--muted); line-height: 18px; }
+.rl.sm { font-size: 18px; }
+.bar { border-radius: 8px; }
+.bar.read { background: var(--read-bg); border: 2px solid var(--read); }
+.bar.warn { background: var(--warn-bg); border: 2px solid var(--warn); }
+.bar.bad { background: var(--bad-bg); border: 2px solid var(--bad); }
+.bn { font-size: 17px; line-height: 22px; white-space: nowrap; color: var(--text); overflow: hidden; }
+.bn b { font-family: var(--font-mono); }
+.bn.bad b, .bn .miss { color: var(--bad); font-weight: 700; }
+.divider { background: var(--line); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  // The checks, cheapest first. Durations and costs are illustrative.
+  var CHECKS = [
+    { name: 'format', what: 'layout and indentation', sec: 2, cost: 'nearly free' },
+    { name: 'lint', what: 'risky or outdated patterns', sec: 5, cost: 'nearly free' },
+    { name: 'validate', what: 'syntax and attributes', sec: 5, cost: 'nearly free' },
+    { name: 'policy', what: 'rules: security, cost', sec: 10, cost: 'nearly free' },
+    { name: 'unit test', what: 'logic, such as templates', sec: 30, cost: 'nearly free' },
+    { name: 'integration', what: 'on a real VM or container', sec: 360, cost: 'paid: a VM', paid: true }
+  ];
+  var HOOK = 4;       // the pre-commit hook runs the first four checks
+  var SPAN = 420;     // the feedback time line: 0 to 7 min
+  var PHASES = ['creating VM', 'applying', 'applying', 'applying', 'checking', 'destroying'];   // one per minute
+
+  var CHANGES = {
+    typo: { where: 'local', fail: 0, label: 'bad indentation', text: 'commit: broken indentation in web.yml' },
+    old: { where: 'ci', fail: 1, label: 'deprecated module', text: 'push: a task uses a deprecated module' },
+    attr: { where: 'ci', fail: 2, label: 'unknown attribute', text: 'push: misspelled attribute on bucket hello' },
+    pub: { where: 'ci', fail: 3, label: 'public bucket hello', text: 'push: bucket hello made public' },
+    tpl: { where: 'ci', fail: 4, label: 'wrong port in template', text: 'push: template renders port 8080, not 80' },
+    pkg: { where: 'ci', fail: 5, label: 'package not on Debian', text: 'push: a package name Debian does not have' },
+    svc: { where: 'ci', fail: 5, label: 'nginx does not start', text: 'push: a config nginx refuses at start' },
+    clean: { where: 'ci', fail: -1, label: '', text: 'push: a clean change, no mistakes' }
+  };
+  // The contrast: the same 7 changes of the story (6 broken, 1 clean), three ways.
+  var WAYS = [
+    { name: 'Checks in order', sub: 'cheapest first, stop at a failure', sec: 919, cls: 'read',
+      note: '<b>15 min 19 s</b>, every problem found' },
+    { name: 'Integration test only', sub: 'every change pays for a VM', sec: 2520, cls: 'warn',
+      note: '<b>42 min</b>, and even a typo waits 6 min' },
+    { name: 'Fast checks only', sub: 'no real target', sec: 199, cls: 'bad',
+      note: '<b>3 min 19 s</b>, but <span class="miss">the Debian bug gets out</span>' }
+  ];
+  var WAY_MAX = 2700;   // 45 min
+
+  function fmt(t) {
+    if (t < 60) return t + ' s';
+    var m = Math.floor(t / 60), r = t % 60;
+    return m + ' min' + (r ? ' ' + r + ' s' : '');
+  }
+  function fresh() {
+    return { st: CHECKS.map(function () { return ''; }), phase: '', caught: CHECKS.map(function () { return null; }),
+      fresh: -1, change: null, t: 0, segs: [], result: null, contrast: 0, realN: 0 };
+  }
+
+  /* Send one change through the checks, left to right, and stop at the first failure. */
+  async function send(s, sim, ch, fast) {
+    var w = fast ? 260 : 380, scope = ch.where === 'local' ? HOOK : CHECKS.length;
+    s.contrast = 0; s.change = ch; s.t = 0; s.segs = []; s.result = null; s.fresh = -1; s.phase = '';
+    s.st = CHECKS.map(function (c, i) { return i < scope ? '' : 'off'; });
+    sim.render(); await sim.wait(w * 1.4);
+    for (var i = 0; i < scope; i++) {
+      var C = CHECKS[i], seg = { i: i, from: s.t, to: s.t, st: 'run' };
+      s.st[i] = 'run'; s.segs.push(seg);
+      if (C.sec >= 60) {
+        for (var p = 0; p < PHASES.length; p++) {
+          s.phase = PHASES[p]; s.t += 60; seg.to = s.t;
+          sim.render(); await sim.wait(w * 1.3);
+        }
+        s.phase = '';
+      } else {
+        sim.render(); await sim.wait(w);
+        s.t += C.sec; seg.to = s.t;
+      }
+      if (i === ch.fail) {
+        s.st[i] = 'fail'; seg.st = 'fail'; s.caught[i] = ch.label; s.fresh = i;
+        for (var j = i + 1; j < scope; j++) s.st[j] = 'skip';
+        s.result = { cls: 'bad', text: 'feedback after ' + fmt(s.t) };
+        sim.render(); await sim.wait(w);
+        return;
+      }
+      s.st[i] = 'pass'; seg.st = 'pass';
+      sim.render(); await sim.wait(w * 0.5);
+    }
+    s.result = { cls: 'read', text: 'all passed after ' + fmt(s.t) };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var ST_TEXT = { run: 'running', pass: 'pass', fail: 'fail', skip: 'not run', off: 'not in hook' };
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true, title: [20, 0], chg: [600, 2, 580, 38],
+      card: function (i) { return [29 + i * 194, 52, 172, 190]; },
+      brackets: { hook: 314, ci: 356 },
+      tl: { title: [20, 410], x: 220, w: 940, y: 458, h: 26, lblY: 414, tickY: 490 },
+      cmp: { title: [20, 304], y0: 346, pitch: 56, lw: 250, x: 290, w: 860, h: 42 } };
+    return { land: false, title: [10, 0], chg: [10, 46, 620, 36],
+      card: function (i) { return [72, 96 + i * 82, 558, 74]; },
+      tl: { title: [10, 604], x: 24, w: 590, y: 690, h: 24, lblY: 650, tickY: 722 },
+      cmp: { title: [10, 600], y0: 642, pitch: 70, x: 20, w: 600, h: 34 } };
+  }
+
+  function drawCard(sim, s, G, i) {
+    var C = CHECKS[i], R = G.card(i), x = R[0], y = R[1], w = R[2], h = R[3], st = s.st[i];
+    sim.place(sim.box('card' + i, 'card' + (st ? ' ' + st : '')), x, y, w, h);
+    var stText = st === 'run' && s.phase ? s.phase : ST_TEXT[st];
+    if (G.land) {
+      html(sim.place(sim.box('cn' + i, 'cn'), x + 12, y + 8, w - 24, 30), '<i>' + (i + 1) + '</i>' + esc(C.name));
+      sim.place(sim.box('cd' + i, 'cd'), x + 12, y + 40, w - 24, 40).textContent = C.what;
+      sim.place(sim.box('du' + i, 'du' + (C.paid ? ' slow' : '')), x + 12, y + 84, w - 24, 40).textContent = fmt(C.sec);
+      sim.place(sim.box('co' + i, 'co' + (C.paid ? ' paid' : '')), x + 12, y + 124, w - 24, 20).textContent = C.cost;
+      if (st) sim.place(sim.box('st' + i, 'st ' + st), x + 12, y + h - 40, w - 24, 28).textContent = stText;
+      if (s.caught[i]) html(sim.place(sim.box('cg' + i, 'caught' + (s.fresh === i ? ' new' : '')), x, y + h + 8, w, 46),
+        '<i>caught</i>' + esc(s.caught[i]));
+      if (i < CHECKS.length - 1) sim.place(sim.box('ah' + i, 'ah r'), x + w + 5, y + h / 2 - 8);
+    } else {
+      html(sim.place(sim.box('cn' + i, 'cn sm'), x + 12, y + 6, 186, 30), '<i>' + (i + 1) + '</i>' + esc(C.name));
+      sim.place(sim.box('cd' + i, 'cd one'), x + 12, y + 42, 186, 20).textContent = C.what;
+      sim.place(sim.box('du' + i, 'du sm' + (C.paid ? ' slow' : '')), x + 206, y + 6, 100, 30).textContent = fmt(C.sec);
+      sim.place(sim.box('co' + i, 'co' + (C.paid ? ' paid' : '')), x + 206, y + 42, 100, 20).textContent = C.cost;
+      if (st) sim.place(sim.box('st' + i, 'st ' + st), x + 318, y + 8, 228, 28).textContent = stText;
+      if (s.caught[i]) html(sim.place(sim.box('cg' + i, 'caught row' + (s.fresh === i ? ' new' : '')), x + 318, y + 40, 228, 28),
+        '<i>caught</i>' + esc(s.caught[i]));
+    }
+  }
+
+  function drawBrackets(sim, s, G) {
+    var local = s.change && s.change.where === 'local', ci = s.change && s.change.where === 'ci';
+    var a = G.card(0), d = G.card(HOOK - 1), f = G.card(CHECKS.length - 1);
+    if (G.land) {
+      [['hook', G.brackets.hook, d[0] + d[2], local, '<b>pre-commit hook</b> on your laptop, before every commit'],
+       ['ci', G.brackets.ci, f[0] + f[2], ci, '<b>CI</b> on every push: the same checks again, then the slow ones']].forEach(function (B) {
+        var y = B[1], x1 = a[0], x2 = B[2], on = B[3] ? ' on' : '';
+        sim.place(sim.box('br-' + B[0], 'br' + on), x1, y, x2 - x1, 3);
+        sim.place(sim.box('br-' + B[0] + 'a', 'br' + on), x1, y - 8, 3, 11);
+        sim.place(sim.box('br-' + B[0] + 'b', 'br' + on), x2 - 3, y - 8, 3, 11);
+        html(sim.place(sim.box('bl-' + B[0], 'bl' + on), x1, y + 6, x2 - x1, 22), B[4]);
+      });
+    } else {
+      [['hook', 44, a[1], d[1] + d[3], local, 'pre-commit hook, laptop', 8],
+       ['ci', 64, a[1], f[1] + f[3], ci, 'CI, every push', 40]].forEach(function (B) {
+        var x = B[1], y1 = B[2], y2 = B[3], on = B[4] ? ' on' : '';
+        sim.place(sim.box('br-' + B[0], 'br' + on), x, y1, 3, y2 - y1);
+        sim.place(sim.box('br-' + B[0] + 'a', 'br' + on), x - 8, y1, 11, 3);
+        sim.place(sim.box('br-' + B[0] + 'b', 'br' + on), x - 8, y2 - 3, 11, 3);
+        // the CI label sits below the end of the hook bracket, so the two never cross
+        var ly1 = B[0] === 'ci' ? d[1] + d[3] + 8 : y1, ly2 = y2;
+        html(sim.place(sim.box('bl-' + B[0], 'bl v' + on), B[6], ly1, 22, ly2 - ly1), '<span>' + B[5] + '</span>');
+      });
+    }
+  }
+
+  function drawTimeline(sim, s, G) {
+    var T = G.tl, k = T.w / SPAN;
+    html(sim.place(sim.box('tl-t', 'ctitle lane'), T.title[0], T.title[1], G.land ? 190 : 300, 34),
+      'Feedback time' + (G.land ? '' : '<span>this change</span>'));
+    sim.place(sim.box('track', 'track'), T.x - 2, T.y - 2, T.w + 4, T.h + 4);
+    s.segs.forEach(function (g, n) {
+      var x = T.x + g.from * k, w = Math.max(6, (g.to - g.from) * k);
+      sim.place(sim.box('seg' + n, 'seg ' + g.st), x, T.y + 1, w - 1, T.h - 2);
+    });
+    for (var m = 0; m <= 7; m++) {
+      sim.place(sim.box('tk' + m, 'tk'), T.x + m * 60 * k - 30, T.tickY, 60, 18).textContent = m ? m + ' min' : '0';
+    }
+    if (s.change) {
+      var mx = T.x + s.t * k, cls = s.result ? ' ' + s.result.cls : '';
+      sim.place(sim.box('mk', 'mk' + cls), mx - 1.5, T.lblY + 30, 3, T.y + T.h + 4 - T.lblY - 30);
+      var text = s.result ? s.result.text : 'running: ' + fmt(s.t), lw = 230;
+      var lx = Math.max(T.x - 4, Math.min(T.x + T.w - lw, mx - lw / 2));
+      sim.place(sim.box('ml', 'ml' + cls), lx, T.lblY, lw, 30).textContent = text;
+    }
+  }
+
+  function drawContrast(sim, s, G) {
+    var M = G.cmp, k = M.w / WAY_MAX, grown = s.contrast > 1;
+    html(sim.place(sim.box('cmp-t', 'ctitle lane'), M.title[0], M.title[1], 700, 34),
+      'Waiting time' + '<span>the same 7 changes, three ways</span>');
+    WAYS.forEach(function (W, i) {
+      var y = M.y0 + i * M.pitch, bw = grown ? Math.max(8, W.sec * k) : 8, inside = W.sec * k > 420;
+      var lx, by, bx = M.x;
+      if (G.land) {
+        html(sim.place(sim.box('rl' + i, 'rl'), 20, y - 2, M.lw, 48), esc(W.name) + '<span>' + esc(W.sub) + '</span>');
+        by = y;
+      } else {
+        html(sim.place(sim.box('rl' + i, 'rl sm'), 20, y, 600, 26), esc(W.name));
+        by = y + 28;
+      }
+      sim.place(sim.box('bar' + i, 'bar ' + W.cls), bx, by, bw, M.h);
+      lx = inside ? bx + 14 : bx + W.sec * k + 12;
+      html(sim.place(sim.box('bn' + i, 'bn' + (W.cls === 'bad' ? ' bad' : '')), lx, by + (M.h - 22) / 2, M.x + M.w - lx, 22), W.note);
+    });
+  }
+
+  Sim.create({
+    id: 'quality-pipeline',
+    size: [1200, 510],
+    portrait: [640, 850],
+    autoDelay: 3200,
+    recap: {
+      remember: 'Order the checks from cheap and fast to slow and realistic, and stop at the first failure: most mistakes are reported in seconds, and only clean changes pay for the integration test on a real target.',
+      mistake: 'Trusting format, lint, validate and policy alone. They read the code, not the system: for infrastructure most failures, such as a package missing on one distribution or a service that does not start, show only on a real target.',
+      simplified: 'All durations and costs are illustrative; real ones depend on the code and the runners. Real pipelines often run independent fast checks in parallel, run the integration test as a matrix over several distributions, and continue with review and delivery after the checks.',
+      lecture: 'Lecture 7'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      html(sim.place(sim.box('title', 'ctitle'), G.title[0], G.title[1], G.land ? 560 : 620, 40),
+        'Checks<span>cheapest and fastest first</span>');
+      var C = G.chg, ch = s.change;
+      var wh = !ch ? '' : ch.where === 'local' ? '<span class="wh local">pre-commit</span>' : '<span class="wh">CI</span>';
+      html(sim.place(sim.box('chg', 'chg' + (ch ? '' : ' idle')), C[0], C[1], C[2], C[3]),
+        wh + '<span class="tx">' + esc(ch ? ch.text : s.contrast ? 'compare: 6 broken changes and 1 clean one' : 'no change sent yet') + '</span>');
+      for (var i = 0; i < CHECKS.length; i++) drawCard(sim, s, G, i);
+      if (s.contrast) drawContrast(sim, s, G);
+      else {
+        drawBrackets(sim, s, G);
+        drawTimeline(sim, s, G);
+      }
+    },
+
+    intro: { caption: 'Six checks, ordered from cheapest and fastest to slowest and most realistic. Every change goes through them in order.',
+      why: 'Each check sees a different kind of problem. Format, lint, validate and policy only read the code, so they answer in seconds and need nothing else. An integration test needs a real target and takes minutes. Cheap checks first means most mistakes are reported in seconds.',
+      code: '' },
+    steps: [
+      { caption: 'You commit a file with broken indentation. The pre-commit hook runs format first: it fails after 2 s, on your laptop.',
+        why: 'The cheapest place to find a mistake is before it leaves your machine. A pre-commit hook runs the fast checks on every commit, so a formatting slip costs two seconds and nobody else sees it. The commit is refused until the file is fixed.',
+        code: 'pre-commit run --all-files',
+        run: function (s, sim) { return send(s, sim, CHANGES.typo); } },
+      { caption: 'A change with a deprecated module is pushed. CI runs the same checks: format passes, lint stops it after 7 s.',
+        why: 'A hook on a laptop is optional and easy to skip, so CI runs the same checks again on every push. A linter checks rules beyond syntax: outdated or risky patterns that still run today but break or surprise later.',
+        code: 'ansible-lint',
+        run: function (s, sim) { return send(s, sim, CHANGES.old); } },
+      { caption: 'Next, an unknown attribute stops at validate after 12 s, and a public bucket hello stops at policy after 22 s.',
+        why: 'Validate checks the code against what the tool accepts, such as attribute names and types. Policy as code checks organisation rules, such as no public buckets or required tags. Both only read the code, so they still answer in seconds.',
+        code: 'terraform validate && checkov -d .',
+        run: async function (s, sim) {
+          await send(s, sim, CHANGES.attr);
+          await sim.wait(1300);
+          await send(s, sim, CHANGES.pub);
+        } },
+      { caption: 'A template that renders the wrong port passes the static checks. The unit test renders it and fails after 52 s.',
+        why: 'A unit test checks logic in isolation, for example what a template renders, without any real machine. Infrastructure code often has little such logic, because the tool already validates most of it, so unit tests are usually few.',
+        code: 'pytest tests/unit',
+        run: function (s, sim) { return send(s, sim, CHANGES.tpl); } },
+      { caption: 'A role installs a package name that Debian does not have. Every fast check passes; only the integration test fails.',
+        why: 'The integration test applies the code to a fresh container or VM and checks the result, in minutes and for money. Most infrastructure failures appear only here, when code meets a real system: a package name that differs between distributions, a service that does not start.',
+        code: 'MOLECULE_DISTRO=debian12 molecule test',
+        run: function (s, sim) { return send(s, sim, CHANGES.pkg); } },
+      { caption: 'A clean change passes all six checks in about 7 minutes. The slow test ran only because the cheap ones passed first.',
+        why: 'The pipeline stops at the first failure, so the expensive integration test runs only on changes that are already clean. Five of the six broken changes above never needed a VM, and their authors heard back in under a minute.',
+        code: 'needs: [lint, validate, policy, unit]',
+        run: function (s, sim) { return send(s, sim, CHANGES.clean); } },
+      { caption: 'The same 7 changes: 15 min in order, 42 min with only the integration test, 3 min with only fast checks, missing a bug.',
+        why: 'With only the integration test, every change waits minutes, even a typo, and nothing looks at format or policy. With only fast checks, what just a real system shows gets out, and for infrastructure that is most failures. Use both, cheapest first. Try the buttons.',
+        code: '',
+        buttons: ['typo', 'policy', 'realos', 'clean'],
+        run: async function (s, sim) {
+          s.change = null; s.fresh = -1; s.segs = []; s.result = null; s.t = 0;
+          s.st = CHECKS.map(function () { return ''; });
+          s.contrast = 1; sim.render(); await sim.wait(300);
+          s.contrast = 2;
+        } }
+    ],
+    buttons: {
+      typo: { label: 'Typo', caption: 'You commit a file with a formatting slip.',
+        why: 'Format is the first and cheapest check, so a slip like this is reported in seconds by the pre-commit hook on your laptop. Nothing else runs and no VM is needed.',
+        code: 'pre-commit run --all-files',
+        run: async function (s, sim) {
+          await send(s, sim, CHANGES.typo, true);
+          sim.say('The pre-commit hook stops it at format after 2 s. The commit is refused, so CI never even sees it.');
+        } },
+      policy: { label: 'Policy break', caption: 'You push a change that makes bucket hello public.',
+        why: 'Policy as code checks the code against organisation rules. It stops the change in seconds, before anything is created, and the slow checks after it never start.',
+        code: 'checkov -d .',
+        run: async function (s, sim) {
+          await send(s, sim, CHANGES.pub, true);
+          sim.say('Policy stops it after 22 s: bucket hello must not be public. The unit and integration tests never start.');
+        } },
+      realos: { label: 'Broken on real OS', caption: 'You push a role that does not work on one real distribution.',
+        why: 'Format, lint, validate, policy and unit tests cannot see a missing package or a service that does not start. Only the integration test on a real target can, and it takes minutes.',
+        code: 'molecule test',
+        run: async function (s, sim) {
+          var ch = s.realN++ % 2 ? CHANGES.svc : CHANGES.pkg;
+          await send(s, sim, ch, true);
+          sim.say('All fast checks pass in 52 s. The integration test fails after 6 min 52 s: ' +
+            (ch === CHANGES.svc ? 'nginx does not start on the VM.' : 'Debian has no such package.'));
+        } },
+      clean: { label: 'Clean change', caption: 'You push a change with no mistakes in it.',
+        why: 'A clean change goes through every check, so it pays the full price once: seconds for the static checks, minutes for the integration test. Only such changes ever reach the slow, paid step.',
+        code: 'git push',
+        run: async function (s, sim) {
+          await send(s, sim, CHANGES.clean, true);
+          sim.say('All six checks pass after 6 min 52 s. The change is ready for review.');
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

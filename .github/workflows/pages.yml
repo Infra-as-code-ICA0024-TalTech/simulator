@@ -25,6 +25,12 @@ jobs:
         run: python tests/test_page.py
       - name: Build static site
         run: mkdir public && cp -r index.html assets sims public/
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+      - name: Install Chromium for the recorder
+        # same Playwright version as in the header of tools/record.py
+        run: uvx --from playwright==1.58.0 playwright install --with-deps chromium
+      - name: Record the companion GIFs and card posters
+        run: uv run tools/record.py --out public/sims
       - name: Configure Pages
         if: github.event_name != 'pull_request' && vars.PAGES_ENABLED == 'true'
         uses: actions/configure-pages@v5

@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From commit to production · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 24px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 32px; overflow: hidden; }
+.ctitle span { font-size: 16px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.col.on { border-color: var(--accent); box-shadow: var(--ring); }
+.col.empty { border: 2px dashed var(--line-strong); background: transparent; }
+.nm { font-size: 22px; font-weight: 700; color: var(--edge); line-height: 30px; white-space: nowrap; overflow: hidden; }
+.nm.sm { font-size: 19px; line-height: 26px; }
+.sub { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub.mono { font-family: var(--font-mono); font-size: 14px; color: var(--edge); }
+.sub.c { text-align: center; }
+.hint { font-size: 16px; line-height: 22px; color: var(--muted); text-align: center; white-space: nowrap; }
+.status { font-size: 16px; font-weight: 700; line-height: 28px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.status.done { border-color: var(--edge); background: var(--surface); color: var(--edge); }
+.status.hot { box-shadow: var(--ring); }
+.status.sm { font-size: 15px; line-height: 24px; }
+.cm { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); padding: 0 10px; overflow: hidden;
+  white-space: nowrap; display: flex; flex-direction: column; justify-content: center; }
+.cm .sha { font-family: var(--font-mono); font-size: 14px; line-height: 18px; color: var(--muted); flex: none; }
+.cm .msg { font-size: 16px; line-height: 21px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.cm.row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; }
+.cm.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.chk { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); padding: 0 12px; overflow: hidden;
+  white-space: nowrap; display: flex; flex-direction: column; justify-content: center; }
+.chk b { font-family: var(--font-mono); font-size: 17px; line-height: 22px; color: var(--muted); }
+.chk span { font-size: 14px; line-height: 19px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.chk.row { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.chk.queued { border-style: dashed; border-color: var(--line-strong); background: var(--surface); }
+.chk.run { border-color: var(--info); background: var(--info-bg); }
+.chk.run b, .chk.run span { color: var(--info); }
+.chk.run span { animation: pulse 900ms ease-in-out infinite; }
+.chk.pass { border-color: var(--read); background: var(--read-bg); }
+.chk.pass b, .chk.pass span { color: var(--read); }
+.chk.fail { border-color: var(--bad); background: var(--bad-bg); }
+.chk.fail b, .chk.fail span { color: var(--bad); }
+.chk.fail span { font-weight: 700; }
+.chk.skip { background: var(--skip-bg); }
+@keyframes pulse { 50% { opacity: .45; } }
+.card { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface-2); }
+.card.main { border-color: var(--edge); background: var(--surface); }
+.card.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.pl { font-family: var(--font-mono); font-size: 14px; line-height: 20px; color: var(--edge); white-space: nowrap; overflow: hidden; }
+.pl.mut { color: var(--muted); }
+.env { background: var(--surface); border: 3px solid var(--edge); border-radius: 12px; }
+.env.busy { border-color: var(--info); }
+.env.bad { border-color: var(--bad); }
+.env.warn { border-color: var(--warn); }
+.env.hot { box-shadow: var(--ring); }
+.tag { font-size: 14px; font-weight: 700; line-height: 26px; text-align: right; white-space: nowrap; color: var(--muted); overflow: hidden; }
+.tag.mono { font-family: var(--font-mono); font-weight: 400; color: var(--edge); }
+.tag.busy { color: var(--info); }
+.tag.warn { color: var(--warn); }
+.tag.bad { color: var(--bad); }
+.val { font-family: var(--font-mono); font-size: 16px; line-height: 26px; text-align: center; white-space: nowrap;
+  border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); overflow: hidden; }
+.val.sm { font-size: 14px; line-height: 20px; }
+.val.none { border-style: dashed; background: transparent; color: var(--muted); }
+.val.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.val.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.chart { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+.bar { background: var(--read); border-radius: 2px 2px 0 0; }
+.mark { background: var(--accent); }
+.mlab { font-size: 13px; font-weight: 700; line-height: 16px; color: var(--accent-text); white-space: nowrap; }
+.rec { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.ent { border: 2px solid var(--line-strong); border-left-width: 6px; border-radius: 8px; background: var(--surface);
+  padding: 0 8px; overflow: hidden; white-space: nowrap; display: flex; flex-direction: column; justify-content: center; }
+.ent .ek { font-size: 13px; line-height: 17px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.ent .ek b { color: var(--edge); font-family: var(--font-mono); font-weight: 700; }
+.ent .et { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.ent .ew { font-size: 13px; line-height: 17px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.ent.commit { border-left-color: var(--m1); }
+.ent.review { border-left-color: var(--m2); }
+.ent.checks, .ent.run { border-left-color: var(--m3); }
+.ent.ok .et { color: var(--read); }
+.ent.bad .et { color: var(--bad); }
+.ent.drift { border-left-color: var(--warn); }
+.ent.drift .et { color: var(--warn); }
+.ent.gap { border: 2px dashed var(--warn); background: var(--warn-bg); }
+.ent.gap .et, .ent.gap .ek b { color: var(--warn); }
+.ent.hot { box-shadow: var(--ring); }
+.wire { background: var(--line-strong); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.l { border-width: 8px 13px 8px 0; border-right-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.on { color: var(--accent); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var SHAS = ['3f9c2ab', 'b7e2a41', 'c9d04e1', 'e15a7f3', '4a8b0d2', '91c6e3f', 'd02f5b8', '7e4a1c9', 'a6d3f20', '58b1e7c',
+    'f3a90d6', '2c7e4b1', '6b0d93e', 'e8f21a7', '0d5c6b4', '97a3e2f'];
+  var CHECKS = ['lint', 'validate', 'policy', 'plan'];
+  var BARS = [5, 7, 4, 6, 5, 8, 4, 6, 7, 5, 4, 6, 5, 7, 6, 4];
+  // the Bad change button, in a fixed order: each one is caught at a different point
+  var BAD = [
+    { branch: 'hello-lifecycle', msg: 'hello: lifecycle rule, public read', acl: 'public', fails: 'policy', res: 'bucket is public',
+      fixMsg: 'hello: drop public read', plan: ['~ update hello', 'lifecycle rule'], planRes: '~1 to change' },
+    { branch: 'rename-hello', msg: 'rename hello to hello-v2', name: 'hello-v2',
+      plan: ['-/+ hello-v2', 'replaces hello'], planRes: '1 to replace' },
+    { branch: 'hello-versioning', msg: 'hello: turn on versioning', fails: 'validate', res: 'unknown argument',
+      fixMsg: 'fix typo: versioning', plan: ['~ update hello', 'versioning on'], planRes: '~1 to change' }
+  ];
+  var PR_ST = { open: ['', 'open'], running: ['busy', 'checks running'], failed: ['bad', 'checks failed'],
+    green: ['read', 'checks passed'], merged: ['done', 'merged'] };
+  var RV_ST = { idle: ['', 'no open PR'], waiting: ['', 'waits for checks'], blocked: ['bad', 'merge blocked'],
+    ready: ['busy', 'ready to review'], approved: ['read', 'approved'], merged: ['read', 'merged'] };
+  var SMOKE = { idle: ['', 'smoke test'], run: ['busy', 'smoke test running'], pass: ['read', 'smoke test passed'],
+    fail: ['bad', 'smoke test failed'] };
+
+  function copy(b) { return b ? { name: b.name, acl: b.acl } : null; }
+  function env() { return { bucket: null, at: 'a1c0f3e', st: '', hand: false, found: false }; }
+  function fresh() {
+    return {
+      clock: 0, nsha: 0, nrun: 118, npr: 42, nrec: 0, nbar: 10, bad: 0,
+      pr: null, review: 'idle', checks: CHECKS.map(function (id) { return { id: id, st: '', res: '' }; }),
+      main: { sha: 'a1c0f3e', bucket: null, pr: 0 }, good: null,
+      run: { n: 117, st: 'done' }, smoke: 'idle', drift: '',
+      env: { staging: env(), production: env() },
+      obs: { st: 'healthy', bars: BARS.slice(0, 10), mark: -1, label: '', note: 'no recent change' },
+      record: [], wires: {}, hot: {}, on: ''
+    };
+  }
+  function nextSha(s) { var n = s.nsha++; return n < SHAS.length ? SHAS[n] : ('000000' + ((n * 2654435761) >>> 0).toString(16)).slice(-7); }
+  function clock(s, m) {
+    s.clock += m;
+    var h = 10 + Math.floor(s.clock / 60), mm = s.clock % 60;
+    return h + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+  /* One entry in the record: what happened, by whom, when. A hand change has no author and no time. */
+  function log(s, kind, head, text, who, cls, mins) {
+    var e = { id: s.nrec++, kind: kind, head: head, text: text, cls: cls || '' };
+    e.who = who ? who + ', ' + clock(s, mins || 2) : 'no commit, no review, no run';
+    s.record.push(e); s.hot['r' + e.id] = true;
+    return e;
+  }
+
+  function openPR(s, branch) {
+    s.pr = { n: s.npr++, branch: branch, commits: [], status: 'open', bucket: copy(s.main.bucket), fixBucket: null,
+      fails: null, res: '', fixMsg: '', plan: null, planRes: '', planShown: false };
+    s.review = 'waiting';
+    return s.pr;
+  }
+  function commit(s, msg) {
+    var c = { sha: nextSha(s), msg: msg };
+    s.pr.commits.push(c);
+    s.hot['c' + c.sha] = true;
+    log(s, 'commit', 'commit ' + c.sha, msg, 'you', '', 3);
+    return c;
+  }
+
+  /* The checks on a pull request: queued, then one at a time; the first failure stops the rest. */
+  async function startChecks(s, sim, w) {
+    var P = s.pr;
+    P.status = 'running'; P.planShown = false; s.review = 'waiting';
+    s.checks = CHECKS.map(function (id) { return { id: id, st: 'queued', res: 'queued' }; });
+    s.on = 'ck'; s.wires = { pr: true };
+    sim.render(); await sim.wait(w * 0.8);
+    s.wires = {};
+  }
+  function startCheck(s, i) { s.checks[i].st = 'run'; s.checks[i].res = 'running'; }
+  function settle(s, i) {
+    var c = s.checks[i], P = s.pr;
+    if (P.fails === c.id) {
+      c.st = 'fail'; c.res = P.res;
+      for (var j = i + 1; j < CHECKS.length; j++) { s.checks[j].st = 'skip'; s.checks[j].res = 'skipped'; }
+      P.status = 'failed'; s.review = 'blocked'; s.on = ''; s.hot.rv = true;
+      log(s, 'checks', 'checks PR #' + P.n, c.id + ' failed', 'pipeline', 'bad', 1);
+      return false;
+    }
+    c.st = 'pass'; c.res = c.id === 'plan' ? P.planRes : 'pass';
+    if (i === CHECKS.length - 1) {
+      P.status = 'green'; P.planShown = true; s.review = 'ready'; s.on = ''; s.hot.plan = true; s.hot.rv = true;
+      s.wires = { ck: true };
+      log(s, 'checks', 'checks PR #' + P.n, 'all 4 passed', 'pipeline', 'ok', 1);
+    }
+    return true;
+  }
+  async function runChecks(s, sim, w, from) {
+    for (var i = from || 0; i < CHECKS.length; i++) {
+      startCheck(s, i); sim.render(); await sim.wait(w);
+      if (!settle(s, i)) return false;
+      sim.render(); await sim.wait(w * 0.4);
+    }
+    return true;
+  }
+
+  /* Owners approve a green pull request and merge it: main moves to the PR's last commit. */
+  function merge(s) {
+    var P = s.pr;
+    s.review = 'approved';
+    log(s, 'review', 'review PR #' + P.n, 'approved, merged', 'team payments', '', 7);
+    P.status = 'merged';
+    s.main = { sha: P.commits[P.commits.length - 1].sha, bucket: copy(P.bucket), pr: P.n };
+    if (P.renameSha) s.renameSha = P.renameSha;
+    s.hot.main = true; s.hot.rv = true;
+  }
+  function smokeOk(b) { return !b || b.name === 'hello'; }   // the app reads bucket hello
+
+  /* One delivery run: staging first, a smoke test there, then production (promotion). */
+  async function deliver(s, sim, w) {
+    var R = s.run = { n: s.nrun++, st: 'running' }, E = s.env, M = s.main, P = E.production, undid = P.hand;
+    s.on = 'dl'; s.wires = { merge: true }; s.smoke = 'idle'; s.review = s.review === 'approved' ? 'merged' : s.review;
+    E.staging.st = 'busy'; sim.render(); await sim.wait(w);
+    E.staging.bucket = copy(M.bucket); E.staging.at = M.sha; E.staging.st = ''; s.hot.stg = true; s.wires = { s1: true };
+    sim.render(); await sim.wait(w * 0.6);
+    s.smoke = 'run'; sim.render(); await sim.wait(w);
+    if (!smokeOk(M.bucket)) {
+      s.smoke = 'fail'; E.staging.st = 'bad'; R.st = 'stopped'; s.on = ''; s.wires = {};
+      log(s, 'run', 'run #' + R.n, 'stopped at smoke test', 'pipeline', 'bad', 4);
+      return 'stopped';
+    }
+    s.smoke = 'pass'; s.wires = { s2: true };
+    if (undid) { P.found = true; P.st = 'warn'; s.drift = ''; sim.render(); await sim.wait(w); }
+    P.st = 'busy'; sim.render(); await sim.wait(w);
+    P.bucket = copy(M.bucket); P.at = M.sha; P.st = ''; P.hand = false; P.found = false; s.drift = '';
+    s.hot.prod = true; R.st = 'done'; s.on = ''; s.wires = {}; s.good = copy(M.bucket);
+    log(s, 'run', 'run #' + R.n, undid ? 'hand change undone' : 'deployed to production', 'pipeline', 'ok', 4);
+    return undid ? 'undid' : 'ok';
+  }
+
+  function addBars(s, n) {
+    var O = s.obs;
+    for (var i = 0; i < n; i++) {
+      O.bars.push(BARS[s.nbar++ % BARS.length]);
+      if (O.bars.length > 12) { O.bars.shift(); O.mark--; }
+    }
+  }
+  /* Monitoring watches production after the change: a marker where the run deployed, then fresh data. */
+  async function observe(s, sim, w) {
+    var O = s.obs;
+    O.st = 'checking'; s.on = 'ob'; s.wires = { obs: true };
+    sim.render(); await sim.wait(w);
+    O.mark = O.bars.length; O.label = 'run #' + s.run.n; addBars(s, 3);
+    O.st = 'healthy'; O.note = 'after run #' + s.run.n + ': ok';
+    s.on = ''; s.wires = {}; s.hot.ob = true;
+  }
+
+  /* A change made straight on production: no commit, no review, no run. Then a scheduled drift check. */
+  async function handChange(s, sim, w) {
+    var P = s.env.production;
+    if (!P.bucket) P.bucket = { name: 'hello', acl: 'private' };
+    P.bucket.acl = 'public'; P.hand = true; P.found = false; P.st = ''; s.hot.prod = true;
+    log(s, 'gap', '?', 'production changed', null, 'gap');
+    sim.render(); await sim.wait(w * 2.2);
+    s.drift = 'running'; s.on = 'dl';
+    sim.render(); await sim.wait(w * 1.4);
+    s.drift = 'found'; P.found = true; P.st = 'warn'; s.on = '';
+    log(s, 'drift', 'drift check', 'prod differs from main', 'pipeline', 'drift', 40);
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) {
+      return { land: true, size: 'l',
+        titles: [['Pull request', 20, 4], ['Checks', 260, 4], ['Review', 490, 4], ['Delivery', 700, 4], ['Observability', 990, 4]],
+        pr: [20, 44, 200, 340], ck: [260, 44, 190, 340], rv: [490, 44, 170, 340], dl: [700, 44, 250, 340], ob: [990, 44, 190, 340],
+        rec: [20, 398, 1160, 134], per: 6, rows: 1, chipH: 80 };
+    }
+    return { land: false, size: 'p',
+      titles: [['Pull request', 10, 0], ['Checks', 340, 0], ['Delivery', 10, 238], ['Review', 340, 238], ['Observability', 10, 518]],
+      pr: [10, 32, 290, 196], ck: [340, 32, 290, 196], dl: [10, 272, 290, 236], rv: [340, 272, 290, 236], ob: [10, 552, 620, 64],
+      rec: [10, 630, 620, 114], per: 3, rows: 1, chipH: 64 };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* An arrow: a line from (x1,y1) to (x2,y2), horizontal or vertical (down), with a head at the end. */
+  function wire(sim, key, x1, y1, x2, y2, on) {
+    var cls = on ? ' on' : '';
+    if (y1 === y2) {
+      var r = x2 > x1, a = Math.min(x1, x2), b = Math.max(x1, x2);
+      sim.place(sim.box(key, 'wire' + cls), r ? a : a + 12, y1 - 1.5, b - a - 12, 3);
+      sim.place(sim.box(key + '-h', 'ah ' + (r ? 'r' : 'l') + cls), r ? b - 13 : a, y1 - 8);
+    } else {
+      sim.place(sim.box(key, 'wire' + cls), x1 - 1.5, y1, 3, y2 - y1 - 12);
+      sim.place(sim.box(key + '-h', 'ah d' + cls), x1 - 8, y2 - 13);
+    }
+  }
+
+  function drawPR(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], P = s.pr;
+    if (!P) {
+      sim.place(sim.box('pr', 'col empty'), x, y, w, h);
+      sim.place(sim.box('pr-none', 'hint'), x + 10, y + h / 2 - 11, w - 20, 22).textContent = 'no pull request';
+      return;
+    }
+    var st = PR_ST[P.status];
+    sim.place(sim.box('pr', 'col' + (s.on === 'pr' ? ' on' : '')), x, y, w, h);
+    sim.place(sim.box('pr-nm', 'nm'), x + 14, y + (land ? 10 : 6), land ? w - 28 : 120, 30).textContent = 'PR #' + P.n;
+    sim.place(sim.box('pr-st', 'status ' + st[0] + (land ? '' : ' sm')), land ? x + 12 : x + 120, y + (land ? 46 : 8), land ? w - 24 : w - 132, land ? 32 : 28)
+      .textContent = st[1];
+    sim.place(sim.box('pr-br', 'sub mono'), x + 14, y + (land ? 88 : 42), w - 28, 20).textContent = P.branch;
+    var top = land ? 116 : 70, rowH = land ? 50 : 36, pitch = land ? 56 : 40;
+    P.commits.slice(-3).forEach(function (c, i) {
+      html(sim.place(sim.box('cm-' + c.sha, 'cm' + (land ? '' : ' row') + (s.hot['c' + c.sha] ? ' hot' : '')), x + 12, y + top + i * pitch, w - 24, rowH),
+        '<span class="sha">' + c.sha + '</span><span class="msg">' + esc(c.msg) + '</span>');
+    });
+    if (land) sim.place(sim.box('pr-by', 'sub'), x + 14, y + h - 32, w - 28, 20).textContent = 'author: you';
+  }
+
+  function drawChecks(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3];
+    sim.place(sim.box('ck', 'col' + (s.on === 'ck' ? ' on' : '')), x, y, w, h);
+    if (land) sim.place(sim.box('ck-s', 'sub'), x + 14, y + 10, w - 28, 20).textContent = 'rules as code';
+    s.checks.forEach(function (c, i) {
+      var el = sim.box('ck-' + c.id, 'chk' + (land ? '' : ' row') + (c.st ? ' ' + c.st : ''));
+      if (land) sim.place(el, x + 12, y + 38 + i * 68, w - 24, 60);
+      else sim.place(el, x + 12, y + 10 + i * 46, w - 24, 40);
+      html(el, '<b>' + c.id + '</b><span>' + esc(c.res) + '</span>');
+    });
+    if (land) sim.place(sim.box('ck-n', 'sub'), x + 14, y + h - 32, w - 28, 20).textContent = 'nothing is deployed';
+  }
+
+  function drawReview(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], st = RV_ST[s.review], P = s.pr, M = s.main;
+    sim.place(sim.box('rv', 'col' + (s.on === 'rv' ? ' on' : '')), x, y, w, h);
+    if (land) sim.place(sim.box('rv-o', 'sub'), x + 14, y + 8, w - 28, 20).textContent = 'owners';
+    sim.place(sim.box('rv-nm', 'nm sm'), x + 14, y + (land ? 28 : 6), w - 28, 26).textContent = 'team payments';
+    sim.place(sim.box('rv-st', 'status ' + st[0] + (s.hot.rv ? ' hot' : '') + (land ? ' sm' : '')), x + 12, y + (land ? 62 : 38), w - 24, land ? 28 : 30)
+      .textContent = st[1];
+    var py = y + (land ? 104 : 78), ph = land ? 92 : 72;
+    if (P && P.planShown) {
+      sim.place(sim.box('plan', 'card' + (s.hot.plan ? ' hot' : '')), x + 12, py, w - 24, ph);
+      sim.place(sim.box('plan-t', 'sub'), x + 22, py + 6, w - 44, 20).textContent = 'plan of PR #' + P.n;
+      sim.place(sim.box('plan-1', 'pl'), x + 20, py + (land ? 32 : 28), w - 40, 20).textContent = P.plan[0];
+      sim.place(sim.box('plan-2', 'pl mut'), x + 20, py + (land ? 56 : 48), w - 40, 20).textContent = P.plan[1];
+    } else {
+      sim.place(sim.box('plan-none', 'hint'), x + 12, py + ph / 2 - 11, w - 24, 22).textContent = 'no plan yet';
+    }
+    var my = y + (land ? 210 : 160), mh = land ? 84 : 66;
+    sim.place(sim.box('main', 'card main' + (s.hot.main ? ' hot' : '')), x + 12, my, w - 24, mh);
+    if (land) {
+      sim.place(sim.box('main-nm', 'nm sm'), x + 24, my + 6, w - 48, 26).textContent = 'main';
+      sim.place(sim.box('main-sha', 'sub mono'), x + 24, my + 34, w - 48, 20).textContent = M.sha;
+      sim.place(sim.box('main-pr', 'sub'), x + 24, my + 56, w - 48, 20).textContent = M.pr ? 'from PR #' + M.pr : 'before the PRs';
+    } else {
+      html(sim.place(sim.box('main-nm', 'nm sm'), x + 24, my + 6, w - 48, 26), 'main <span class="sub mono">' + M.sha + '</span>');
+      sim.place(sim.box('main-pr', 'sub'), x + 24, my + 36, w - 48, 20).textContent = M.pr ? 'from PR #' + M.pr : 'before the PRs';
+    }
+    if (land) sim.place(sim.box('rv-n', 'sub'), x + 14, y + h - 32, w - 28, 20).textContent = 'only owners merge';
+  }
+
+  function drawEnv(sim, s, key, name, E, x, y, w, h, land) {
+    sim.place(sim.box(key, 'env' + (E.st ? ' ' + E.st : '') + (s.hot[key] ? ' hot' : '')), x, y, w, h);
+    sim.place(sim.box(key + '-nm', 'nm sm'), x + 12, y + (land ? 8 : 4), 110, 26).textContent = name;
+    var tag = E.st === 'busy' ? ['busy', 'applying'] : E.st === 'bad' ? ['bad', 'broken'] :
+      E.found ? ['warn', 'differs from Git'] : E.hand ? ['warn', 'changed by hand'] : ['mono', 'at ' + E.at];
+    sim.place(sim.box(key + '-tag', 'tag ' + tag[0]), x + 112, y + (land ? 8 : 4), w - 124, 26).textContent = tag[1];
+    var b = E.bucket, cls = !b ? ' none' : E.hand ? ' warn' : E.st === 'bad' ? ' bad' : '';
+    sim.place(sim.box(key + '-b', 'val' + (land ? '' : ' sm') + cls), x + 12, y + (land ? 44 : 34), w - 24, land ? 30 : 24)
+      .textContent = b ? b.name + ': ' + b.acl : 'no bucket hello';
+  }
+
+  function drawDelivery(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], Rn = s.run, W = s.wires;
+    sim.place(sim.box('dl', 'col' + (s.on === 'dl' ? ' on' : '')), x, y, w, h);
+    var head = s.drift === 'running' ? 'drift check running' : s.drift === 'found' ? 'drift check: 1 difference' :
+      'run #' + Rn.n + ': ' + Rn.st;
+    sim.place(sim.box('dl-s', 'sub mono' + (s.drift ? '' : '')), x + 14, y + (land ? 10 : 6), w - 28, 20).textContent = head;
+    var g = land ? { s: 38, eh: 84, k: 148, kh: 36, p: 210 } : { s: 32, eh: 60, k: 112, kh: 30, p: 162 };
+    drawEnv(sim, s, 'stg', 'staging', s.env.staging, x + 12, y + g.s, w - 24, g.eh, land);
+    wire(sim, 'w-s1', x + w / 2, y + g.s + g.eh + 2, x + w / 2, y + g.k - 2, W.s1);
+    var sm = SMOKE[s.smoke];
+    sim.place(sim.box('smoke', 'status ' + sm[0] + (land ? '' : ' sm')), x + 30, y + g.k, w - 60, g.kh).textContent = sm[1];
+    wire(sim, 'w-s2', x + w / 2, y + g.k + g.kh + 2, x + w / 2, y + g.p - 2, W.s2);
+    drawEnv(sim, s, 'prod', 'production', s.env.production, x + 12, y + g.p, w - 24, g.eh, land);
+    if (land) sim.place(sim.box('dl-n', 'sub'), x + 14, y + h - 32, w - 28, 20).textContent = 'only the pipeline deploys';
+    return y + g.p + g.eh / 2;
+  }
+
+  function drawObserve(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], O = s.obs;
+    sim.place(sim.box('ob', 'col' + (s.on === 'ob' ? ' on' : '')), x, y, w, h);
+    var st = O.st === 'checking' ? ['busy', 'checking'] : ['read', 'healthy'];
+    var c = land ? { x: x + 12, y: y + 84, w: w - 24, h: 140 } : { x: x + 150, y: y + 8, w: 300, h: 48 };
+    if (land) {
+      sim.place(sim.box('ob-s', 'sub'), x + 14, y + 10, w - 28, 20).textContent = 'production';
+      sim.place(sim.box('ob-st', 'status ' + st[0] + (s.hot.ob ? ' hot' : '')), x + 12, y + 36, w - 24, 32).textContent = st[1];
+      sim.place(sim.box('ob-n', 'sub'), x + 14, y + 236, w - 28, 20).textContent = O.note;
+      sim.place(sim.box('ob-e', 'sub'), x + 14, y + 260, w - 28, 20).textContent = 'errors: none';
+    } else {
+      sim.place(sim.box('ob-st', 'status sm ' + st[0] + (s.hot.ob ? ' hot' : '')), x + 12, y + 18, 126, 28).textContent = st[1];
+      sim.place(sim.box('ob-n', 'sub'), x + 462, y + 22, w - 474, 20).textContent = O.note;
+    }
+    sim.place(sim.box('chart', 'chart'), c.x, c.y, c.w, c.h);
+    if (land) sim.place(sim.box('chart-t', 'sub'), c.x + 10, c.y + 6, c.w - 20, 20).textContent = 'requests per minute';
+    var top = land ? c.y + 50 : c.y + 6, bh = c.y + c.h - 6 - top, n = 12, gap = 4, bw = (c.w - 16 - (n - 1) * gap) / n;
+    O.bars.forEach(function (v, i) {
+      var hh = Math.round(bh * v / 10);
+      sim.place(sim.box('bar' + ((s.nbar - O.bars.length + i) % 1000), 'bar'), c.x + 8 + i * (bw + gap), top + bh - hh, bw, hh);
+    });
+    if (O.mark >= 0) {
+      var mx = c.x + 8 + O.mark * (bw + gap) - gap / 2 - 1.5;
+      sim.place(sim.box('mark', 'mark'), mx, top - (land ? 4 : 0), 3, bh + (land ? 4 : 0));
+      if (land) sim.place(sim.box('mlab', 'mlab'), Math.min(mx - 30, c.x + c.w - 70), top - 22, 70, 16).textContent = O.label;
+    }
+  }
+
+  function drawRecord(sim, s, G) {
+    var R = G.rec, x = R[0], y = R[1], w = R[2], per = G.per, n = per * G.rows;
+    sim.place(sim.box('rec', 'rec'), x, y, w, R[3]);
+    html(sim.place(sim.box('rec-t', 'ctitle'), x + 14, y + 4, w - 28, 32),
+      'Record<span>' + (G.land ? 'commits, reviews and the pipeline log, in order' : 'commits, reviews, pipeline log') + '</span>');
+    var shown = s.record.slice(-n), cw = (w - 24 - (per - 1) * 10) / per;
+    if (!shown.length) {
+      sim.place(sim.box('rec-none', 'hint'), x + 12, y + 40 + (G.chipH - 22) / 2, w - 24, 22).textContent = 'empty: every change adds entries here';
+    }
+    shown.forEach(function (e, i) {
+      var r = Math.floor(i / per), k = i % per;
+      html(sim.place(sim.box('e' + e.id, 'ent ' + e.kind + (e.cls ? ' ' + e.cls : '') + (s.hot['r' + e.id] ? ' hot' : '')),
+        x + 12 + k * (cw + 10), y + 40 + r * (G.chipH + 8), cw, G.chipH),
+        '<span class="ek"><b>' + esc(e.head) + '</b></span><span class="et">' + esc(e.text) + '</span><span class="ew">' + esc(e.who) + '</span>');
+    });
+  }
+
+  Sim.create({
+    id: 'gitops-pipeline',
+    size: [1200, 540],
+    portrait: [640, 750],
+    autoDelay: 3400,
+    recap: {
+      remember: 'In GitOps every change takes the same automated path, pull request, checks, review, staged delivery, so the pipeline is the only way to production and every change leaves a record of who, what, when and with what result.',
+      mistake: 'Changing production by hand just this once. It skips the checks and the review, leaves nothing in the record, and production quietly differs from Git until the next delivery or a drift check finds it.',
+      simplified: 'One repository, one bucket, one owning team and two environments. PR and run numbers and times are illustrative. Delivery is drawn as a pipeline that pushes; an agent that pulls from main (see GitOps reconciliation) gives the same flow. Real pipelines often add security scans and a manual approval before production.',
+      lecture: 'Lecture 10'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim), W = s.wires;
+      G.titles.forEach(function (t, i) { sim.place(sim.box('t' + i, 'ctitle'), t[1] + 4, t[2], 220, 32).textContent = t[0]; });
+      drawPR(sim, s, G.pr, G.land);
+      drawChecks(sim, s, G.ck, G.land);
+      drawReview(sim, s, G.rv, G.land);
+      var py = drawDelivery(sim, s, G.dl, G.land);
+      drawObserve(sim, s, G.ob, G.land);
+      drawRecord(sim, s, G);
+      var p = G.pr, c = G.ck, r = G.rv, d = G.dl, o = G.ob;
+      if (G.land) {
+        wire(sim, 'w-pr', p[0] + p[2] + 4, 150, c[0] - 4, 150, W.pr);
+        wire(sim, 'w-ck', c[0] + c[2] + 4, 150, r[0] - 4, 150, W.ck);
+        wire(sim, 'w-mg', r[0] + r[2] + 4, 150, d[0] - 4, 150, W.merge);
+        wire(sim, 'w-ob', d[0] + d[2] + 4, py, o[0] - 4, py, W.obs);
+      } else {
+        wire(sim, 'w-pr', p[0] + p[2] + 4, 130, c[0] - 4, 130, W.pr);
+        wire(sim, 'w-ck', 600, c[1] + c[3] + 4, 600, r[1] - 4, W.ck);
+        wire(sim, 'w-mg', r[0] - 4, 390, d[0] + d[2] + 4, 390, W.merge);
+        wire(sim, 'w-ob', 250, d[1] + d[3] + 4, 250, o[1] - 4, W.obs);
+      }
+    },
+
+    intro: { caption: 'Every change to the infrastructure repo takes the same path, from pull request to production. Nothing else deploys.',
+      why: 'Automation is the only path to production: nobody applies changes from a laptop or a cloud console. The owning team decides the checks and the review, and every change leaves the same trail behind it.',
+      code: '' },
+    steps: [
+      { caption: 'You commit bucket hello on a branch and open PR #42. The checks start, one after another; nothing is deployed.',
+        why: 'A pull request proposes a change; it does not apply it. The pipeline checks the branch without touching staging or production, so a mistake here costs a red mark, not an outage.',
+        code: 'gh pr create --base main --title "add bucket hello"',
+        run: async function (s, sim) {
+          s.hot = {};
+          var P = openPR(s, 'add-bucket-hello');
+          P.bucket = { name: 'hello', acl: 'public' }; P.fails = 'policy'; P.res = 'bucket is public';
+          P.plan = ['+ bucket hello', 'private']; P.planRes = '+1 to add';
+          commit(s, 'add bucket hello'); s.on = 'pr';
+          sim.render(); await sim.wait(1000);
+          await startChecks(s, sim, 600);
+          startCheck(s, 0); sim.render(); await sim.wait(700);
+          settle(s, 0); sim.render(); await sim.wait(400);
+          startCheck(s, 1);
+        } },
+      { caption: 'lint and validate pass, but the policy check fails: bucket hello is public. PR #42 turns red and cannot merge.',
+        why: 'The checks are the rules of the owning team, written as code: guardrails. Nobody has to spot a public bucket in review; the pipeline stops it every time, for every author, and says why.',
+        code: 'conftest test tfplan.json   # the policy check',
+        run: async function (s, sim) {
+          s.hot = {};
+          settle(s, 1); sim.render(); await sim.wait(400);
+          return runChecks(s, sim, 700, 2);
+        } },
+      { caption: 'A fix commit makes hello private. All four checks pass, and the plan is attached: + bucket hello, private.',
+        why: 'Every push runs all the checks again. The plan shows reviewers what the change will do to the infrastructure, not only which lines changed, so they review the effect.',
+        code: 'git commit -am "make hello private" && git push',
+        run: async function (s, sim) {
+          s.hot = {};
+          var P = s.pr;
+          P.bucket.acl = 'private'; P.fails = null;
+          commit(s, 'make hello private'); s.on = 'pr';
+          sim.render(); await sim.wait(800);
+          await startChecks(s, sim, 500);
+          await runChecks(s, sim, 500);
+        } },
+      { caption: 'Team payments, the owners, review the green PR and its plan, then merge it. The merge to main starts run #118.',
+        why: 'Only the owning team merges to main, and only a green pull request can be merged. The merge is the decision to deliver: nobody deploys by hand afterwards, the merge itself starts delivery.',
+        code: 'gh pr merge 42 --rebase',
+        run: async function (s, sim) {
+          s.hot = {}; s.wires = {}; s.on = 'rv';
+          sim.render(); await sim.wait(1000);
+          merge(s); s.on = '';
+          s.wires = { merge: true }; s.run = { n: s.nrun, st: 'starting' };
+        } },
+      { caption: 'Run #118 applies the change to staging, runs a smoke test there, then promotes the same change to production.',
+        why: 'Staging catches what checks on code cannot: does it really work? If the smoke test failed, the run would stop and production would not be touched. Here a pipeline pushes; an agent pulling from main would follow the same order.',
+        code: 'terraform apply -auto-approve tfplan',
+        run: function (s, sim) { s.hot = {}; return deliver(s, sim, 800); } },
+      { caption: 'Monitoring confirms production is healthy. The record ties it together: who changed it, who approved, when it ran.',
+        why: 'Commits, pull request reviews and the pipeline log together answer what changed, who approved it, when it ran and with what result, for every change. Now try the buttons, Hand change too.',
+        code: 'gh run view 118 --log',
+        buttons: ['bad', 'fix', 'merge', 'hand'],
+        run: async function (s, sim) {
+          s.hot = {};
+          await observe(s, sim, 900);
+          s.record.forEach(function (e) { if (e.kind !== 'checks') s.hot['r' + e.id] = true; });
+        } }
+    ],
+    buttons: {
+      bad: { label: 'Bad change', caption: 'You push a change with a mistake in it.',
+        why: 'Different guardrails stop different mistakes at different points: a check on the pull request, or the smoke test on staging. Either way, production does not get the mistake.',
+        code: '',
+        run: async function (s, sim) {
+          var P = s.pr;
+          s.hot = {};
+          if (P && P.status === 'failed') {
+            s.hot.rv = true;
+            sim.say('PR #' + P.n + ' is already red: another commit would stop at the same check. Fix it first.', '');
+            return;
+          }
+          var v = BAD[s.bad++ % BAD.length];
+          if (!P || P.status === 'merged') P = openPR(s, v.branch);
+          if (P.status !== 'failed') P.fixBucket = copy(P.bucket);
+          if (v.acl) P.bucket.acl = v.acl;
+          if (v.name) P.bucket.name = v.name;
+          if (v.fails) { P.fails = v.fails; P.res = v.res; P.fixMsg = v.fixMsg; }
+          P.plan = v.plan; P.planRes = v.planRes;
+          var c = commit(s, v.msg); s.on = 'pr';
+          if (v.name) P.renameSha = c.sha;
+          sim.say(null, 'git commit -am "' + v.msg + '" && git push');
+          sim.render(); await sim.wait(700);
+          await startChecks(s, sim, 420);
+          var ok = await runChecks(s, sim, 420);
+          sim.say(ok ? 'PR #' + P.n + ' passes every check; its plan says ' + P.plan[0] + '. Press Merge to see what happens.'
+            : 'PR #' + P.n + ' fails ' + P.fails + ' (' + P.res + ') at ' + c.sha + '. It cannot be merged.');
+        } },
+      fix: { label: 'Fix', caption: 'You fix what went wrong, the same way as any change.',
+        why: 'A fix takes the same path as any change: a commit, the checks, a review. After a hand change the fix is to run delivery from main again, so production matches Git and the run is recorded.',
+        code: '',
+        run: async function (s, sim) {
+          var P = s.pr, E = s.env;
+          s.hot = {};
+          if (P && P.status === 'failed') {
+            P.bucket = copy(P.fixBucket); P.fails = null;
+            var c = commit(s, P.fixMsg); s.on = 'pr';
+            sim.say(null, 'git commit -am "' + P.fixMsg + '" && git push');
+            sim.render(); await sim.wait(700);
+            await startChecks(s, sim, 420); await runChecks(s, sim, 420);
+            sim.say('Fix commit ' + c.sha + ': all four checks pass and the plan is attached. The owners can merge PR #' + P.n + ' now.');
+          } else if (P && P.status === 'green') {
+            s.hot.rv = true;
+            sim.say('PR #' + P.n + ' is already green and waits for the owners to review it. Press Merge.', '');
+          } else if (s.run.st === 'stopped') {
+            P = openPR(s, 'revert-rename');
+            P.bucket = copy(s.good); P.plan = ['-/+ hello', 'undo the rename']; P.planRes = '1 to replace';
+            var r = commit(s, 'revert rename of hello'); s.on = 'pr';
+            sim.say(null, 'git revert ' + (s.renameSha || s.main.sha) + ' && git push');
+            sim.render(); await sim.wait(700);
+            await startChecks(s, sim, 420); await runChecks(s, sim, 420);
+            sim.say('PR #' + P.n + ' reverts the rename with commit ' + r.sha + '. Checks pass; merge it to repair staging.');
+          } else if (E.production.hand) {
+            sim.say(null, 'gh workflow run deliver.yml --ref main');
+            await deliver(s, sim, 450);
+            sim.say('You re-run delivery from main: production has bucket hello private again, and run #' + s.run.n + ' is in the record.');
+          } else {
+            sim.say('Nothing to fix: the checks are green and production matches main. Try Bad change or Hand change first.', '');
+          }
+        } },
+      merge: { label: 'Merge', caption: 'Team payments reviews the pull request.',
+        why: 'The owners merge only a green pull request, and the merge starts delivery: staging, the smoke test, then production. The review and the run both land in the record.',
+        code: '',
+        run: async function (s, sim) {
+          var P = s.pr;
+          s.hot = {};
+          if (!P || P.status === 'merged') {
+            sim.say('There is no open pull request to merge. Bad change opens one.', '');
+            return;
+          }
+          if (P.status === 'failed') {
+            s.review = 'blocked'; s.hot.rv = true;
+            sim.say('Merge is blocked: PR #' + P.n + ' has a failing ' + P.fails + ' check. Fix it first.', '');
+            return;
+          }
+          sim.say(null, 'gh pr merge ' + P.n + ' --rebase');
+          s.on = 'rv'; s.hot.rv = true; sim.render(); await sim.wait(700);
+          merge(s); s.on = ''; sim.render(); await sim.wait(500);
+          var r = await deliver(s, sim, 450), n = s.run.n;
+          if (r === 'stopped') {
+            sim.say('Run #' + n + ': staging got bucket ' + s.main.bucket.name + ' and the smoke test failed. Production was not touched.');
+            return;
+          }
+          await observe(s, sim, 450);
+          sim.say(r === 'undid' ? 'Run #' + n + ' delivered PR #' + P.n + ' and set production back to Git, undoing the hand change.'
+            : 'Run #' + n + ' delivered PR #' + P.n + ' to staging, then production. Monitoring says healthy.');
+        } },
+      hand: { label: 'Hand change', caption: 'Someone makes bucket hello public directly in production, outside the pipeline.',
+        why: 'A hand change skips the checks and the review and leaves nothing in the record. Production now differs from Git, and monitoring may still say healthy: the next delivery or a drift check finds it.',
+        code: 'aws s3api put-bucket-acl --bucket hello --acl public-read',
+        run: async function (s, sim) {
+          s.hot = {};
+          await handChange(s, sim, 450);
+          sim.say('A scheduled drift check plans against production and finds it differs from main. Nothing in the record explains why.',
+            'terraform plan -detailed-exitcode   # exit code 2: drift');
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

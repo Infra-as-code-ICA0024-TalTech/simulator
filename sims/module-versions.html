@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versions and pinning · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.repo { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.semver { font-family: var(--font-mono); font-size: 15px; line-height: 20px; font-weight: 700; text-align: right; white-space: nowrap; }
+.semver .ma, .ver .ma { color: var(--bad); }
+.semver .mi, .ver .mi { color: var(--read); }
+.semver .pa, .ver .pa { color: var(--info); }
+.semver i { color: var(--muted); font-style: normal; }
+.rel { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); padding: 5px 12px; overflow: hidden; }
+.rel.sm { padding: 2px 12px; }
+.rel.sm .nt { margin-top: 1px; }
+.rel.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.rel .top { display: flex; align-items: center; gap: 10px; white-space: nowrap; height: 28px; }
+.rel .nt { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+.ver { font-family: var(--font-mono); font-size: 22px; font-weight: 700; color: var(--text); flex: none; }
+.ver b { font-weight: 700; }
+.kd { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px; border: 2px solid; }
+.kd.major { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.kd.minor { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.kd.patch { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.tg { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid var(--edge); background: var(--edge); color: var(--accent-ink); }
+.bd { z-index: 2; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700;
+  color: var(--accent-ink); line-height: 1; }
+.bd.big { font-size: 22px; }
+.bd.A { background: var(--m1); }
+.bd.B { background: var(--m3); }
+.bd.C { background: var(--m4); }
+.bd.bad { box-shadow: 0 0 0 4px var(--bad); }
+.card { background: var(--surface); border: 3px solid var(--edge); border-radius: 14px; }
+.card.on { border-color: var(--accent); box-shadow: var(--ring); }
+.card.bad { border-color: var(--bad); }
+.nm { font-size: 24px; font-weight: 700; color: var(--edge); line-height: 40px; white-space: nowrap; overflow: hidden; }
+.nm span { font-size: 17px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.ln { font-variant-ligatures: none; font-family: var(--font-mono); font-size: 15px; line-height: 28px; color: var(--text); white-space: nowrap; overflow: hidden;
+  padding: 0 8px; border-radius: 6px; border: 2px solid var(--line); background: var(--surface-2); }
+.ln.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.ln.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.val { font-family: var(--font-mono); font-size: 20px; font-weight: 700; line-height: 34px; text-align: center; white-space: nowrap;
+  border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); color: var(--edge); overflow: hidden; }
+.val span { font-family: var(--font-sans); font-size: 16px; font-weight: 400; color: var(--muted); margin-right: 6px; }
+.val.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.status { font-size: 16px; font-weight: 700; line-height: 28px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.status.sm { font-size: 14px; }
+.sub { font-size: 15px; line-height: 32px; color: var(--muted); white-space: nowrap; text-align: center; overflow: hidden; }
+.codeline code { font-variant-ligatures: none; }
+.sub.bad { color: var(--bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  // Each major release renames the one input (the breaking change); minors add, patches fix.
+  var INPUTS = ['cidr', 'vpc_cidr', 'ipv4_cidr', 'cidr_block', 'net_cidr', 'address_space'];
+  var MINOR_NOTES = ['adds output subnet_ids', 'adds input enable_ipv6', 'adds output route_table_ids', 'adds input extra_tags',
+    'adds input nat_gateways'];
+  var TEAMS = ['A', 'B', 'C'];
+  var HOW = { A: 'pins one version', B: 'allows a range', C: 'follows main' };
+  var STATUS = { ok: ['read', 'plan ok'], fail: ['bad', 'plan fails'], busy: ['busy', 'terraform init'],
+    review: ['warn', 'in review'], apply: ['busy', 'applying'] };
+  var KIND = { major: 'MAJOR breaks', minor: 'MINOR adds', patch: 'PATCH fixes' };
+
+  function inputOf(major) { return INPUTS[(major - 1) % INPUTS.length]; }
+  function parse(v) { return v.split('.').map(Number); }
+  function cmp(a, b) { var x = parse(a), y = parse(b); for (var i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; }
+  function latest(s) { return s.rel.reduce(function (m, r) { return cmp(r.v, m) > 0 ? r.v : m; }, s.rel[0].v); }
+  function majorOf(v) { return parse(v)[0]; }
+
+  function fresh() {
+    return {
+      rel: [{ v: '1.2.0', kind: '', note: 'the starting point: input cidr' }],
+      minors: 0, hot: {},
+      team: {
+        A: { ref: '1.2.0', uses: '1.2.0', input: 'cidr', st: 'ok', env: null },
+        B: { uses: '1.2.0', input: 'cidr', st: 'ok' },
+        C: { uses: '1.2.0', input: 'cidr', st: 'ok' }
+      }
+    };
+  }
+
+  /* A new release (a Git tag): the next minor or major of the newest line, or a given version. */
+  function release(s, kind, note, v) {
+    var top = parse(latest(s));
+    if (!v) {
+      if (kind === 'major') v = (top[0] + 1) + '.0.0';
+      else v = top[0] + '.' + (top[1] + 1) + '.0';
+    }
+    if (!note) {
+      if (kind === 'major') note = 'renames ' + inputOf(top[0]) + ' to ' + inputOf(top[0] + 1);
+      else note = MINOR_NOTES[s.minors++ % MINOR_NOTES.length];
+    }
+    s.rel.push({ v: v, kind: kind, note: note });
+    s.hot = {}; s.hot['r:' + v] = true;
+    if (s.team.A.env) s.team.A.env = null;
+    return v;
+  }
+
+  /* What init picks: A its exact pin, B the newest 1.x from 1.2.0 (~> 1.2), C whatever main has (the newest). */
+  function resolve(s, id) {
+    if (id === 'A') return s.team.A.ref;
+    if (id === 'C') return latest(s);
+    return s.rel.filter(function (r) { return majorOf(r.v) === 1 && cmp(r.v, '1.2.0') >= 0; })
+      .reduce(function (m, r) { return cmp(r.v, m) > 0 ? r.v : m; }, '1.2.0');
+  }
+  function check(s, id) { var T = s.team[id]; T.st = inputOf(majorOf(T.uses)) === T.input ? 'ok' : 'fail'; }
+
+  /* The next run of every consumer: init resolves the version, plan checks the inputs. */
+  async function runAll(s, sim, fast) {
+    var w = fast ? 500 : 800;
+    TEAMS.forEach(function (id) { s.team[id].st = 'busy'; });
+    sim.render(); await sim.wait(w);
+    var moved = {};
+    TEAMS.forEach(function (id) {
+      var T = s.team[id], v = resolve(s, id);
+      if (v !== T.uses) { moved[id] = true; s.hot['u:' + id] = true; }
+      T.uses = v; check(s, id);
+    });
+    sim.render(); await sim.wait(w);
+    return moved;
+  }
+
+  /* Team C repairs its code in a hurry: the input gets the new name. */
+  function fixC(s) {
+    var C = s.team.C;
+    C.input = inputOf(majorOf(C.uses)); check(s, 'C');
+    s.hot = { 'i:C': true };
+  }
+
+  /* Team A upgrades on purpose: one reviewed commit, then staging, then production. */
+  async function upgradeA(s, sim, fast) {
+    var A = s.team.A, to = latest(s), w = fast ? 600 : 900, from = A.uses, major = majorOf(to) !== majorOf(from);
+    A.ref = to; s.hot = { 'f:A': true };
+    if (major) { A.input = inputOf(majorOf(to)); s.hot['i:A'] = true; }
+    A.st = 'review'; A.env = { staging: '', production: '' };
+    sim.render(); await sim.wait(w * 1.5);
+    s.hot = { 'u:A': true };
+    A.uses = to; A.st = 'apply'; A.env.staging = 'busy';
+    sim.render(); await sim.wait(w);
+    A.env.staging = 'ok';
+    sim.render(); await sim.wait(w * 0.7);
+    A.env.production = 'busy';
+    sim.render(); await sim.wait(w);
+    A.env.production = 'ok'; A.st = 'ok'; s.hot = {};
+    return { from: from, to: to, major: major };
+  }
+
+  function fit(list) {
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].length <= 120) return list[i];
+    return list[list.length - 1];
+  }
+  /* Place a one-line element and centre its text: line-height = height minus a 2px border on each side. */
+  function line(sim, el, x, y, w, h, border) { sim.place(el, x, y, w, h); el.style.lineHeight = (h - (border ? 4 : 0)) + 'px'; return el; }
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+
+  function verHtml(r) {
+    var p = parse(r.v), c = { major: 0, minor: 1, patch: 2 }[r.kind], cls = ['ma', 'mi', 'pa'];
+    return 'v' + p.map(function (n, i) { return i === c ? '<b class="' + cls[i] + '">' + n + '</b>' : n; }).join('.');
+  }
+
+  function geometry(sim) {
+    // R: rows inside a team card (y offset, height) for the name, the two code lines and the chips on the right
+    if (!sim.portrait) return { land: true, mod: [20, 50, 500, 480], K: 6, row0: 40, rowH: 62, pitch: 70, t1: [20, 4, 500], t2: [560, 4, 620],
+      cards: [[560, 50], [560, 215], [560, 380]], cw: 620, ch: 150, R: { n: [14, 40], l1: [66, 32], l2: [106, 32] } };
+    return { land: false, mod: [10, 36, 620, 288], K: 4, row0: 34, rowH: 56, pitch: 62, t1: [10, 0, 620], t2: [10, 328, 620],
+      cards: [[10, 366], [10, 482], [10, 598]], cw: 620, ch: 110, R: { n: [6, 34], l1: [44, 28], l2: [76, 28] } };
+  }
+
+  /* The module repository: its releases, newest version on top, with a badge for each team on the one it uses. */
+  function drawModule(sim, s, G) {
+    var x = G.mod[0], y = G.mod[1], w = G.mod[2], h = G.mod[3];
+    sim.place(sim.box('mod', 'col'), x, y, w, h);
+    sim.place(sim.box('repo', 'repo'), x + 16, y + 10, w - 240, 20).textContent =
+      'modules/network, ' + s.rel.length + (s.rel.length === 1 ? ' release' : ' releases');
+    html(sim.place(sim.box('semver', 'semver'), x + w - 226, y + 10, 210, 20),
+      '<span class="ma">MAJOR</span><i>.</i><span class="mi">MINOR</span><i>.</i><span class="pa">PATCH</span>');
+    var used = {}, top = latest(s);
+    TEAMS.forEach(function (id) { used[s.team[id].uses] = true; });
+    var sorted = s.rel.slice().sort(function (a, b) { return cmp(b.v, a.v); });
+    var room = G.K - Object.keys(used).length, shown = sorted.filter(function (r) {
+      if (used[r.v]) return true;
+      if (room > 0) { room--; return true; }
+      return false;
+    });
+    var rowY = {};
+    shown.forEach(function (r, i) {
+      var ry = y + G.row0 + i * G.pitch;
+      rowY[r.v] = ry;
+      html(sim.place(sim.box('r-' + r.v, 'rel' + (G.land ? '' : ' sm') + (s.hot['r:' + r.v] ? ' hot' : '')), x + 12, ry, w - 24, G.rowH),
+        '<div class="top"><span class="ver">' + verHtml(r) + '</span>' +
+        (r.kind ? '<span class="kd ' + r.kind + '">' + KIND[r.kind] + '</span>' : '') +
+        (r.v === top ? '<span class="tg">main</span>' : '') + '</div>' +
+        '<div class="nt">' + r.note + '</div>');
+    });
+    TEAMS.forEach(function (id, i) {
+      var T = s.team[id], ry = rowY[T.uses];
+      if (ry == null) return;
+      sim.place(sim.box('rb-' + id, 'bd ' + id + (T.st === 'fail' ? ' bad' : '')), x + w - 12 - 12 - (3 - i) * 44 + 6, ry + (G.rowH - 36) / 2, 36, 36)
+        .textContent = id;
+    });
+  }
+
+  function refLine(id, T) {
+    if (id === 'A') return 'source = "...network.git?ref=v' + T.ref + '"';
+    if (id === 'B') return 'version = "~> 1.2"';
+    return 'source = "...network.git"  # main';
+  }
+  function noteFor(s, id) {
+    var T = s.team[id], top = latest(s);
+    if (id === 'A') return T.uses === top ? ['', 'pinned, on the newest'] : ['', 'pinned; newest is v' + top];
+    if (id === 'B') return ['', majorOf(top) > 1 ? 'range stops below 2.0' : 'range takes new 1.x'];
+    return T.st === 'fail' ? ['bad', 'old input rejected'] : ['', 'gets whatever main has'];
+  }
+
+  function drawTeam(sim, s, G, id, i) {
+    var T = s.team[id], x = G.cards[i][0], y = G.cards[i][1], w = G.cw, h = G.ch, st = STATUS[T.st], R = G.R;
+    var on = T.st === 'busy' || T.st === 'apply' || T.st === 'review';
+    sim.place(sim.box('c-' + id, 'card' + (T.st === 'fail' ? ' bad' : on ? ' on' : '')), x, y, w, h);
+    sim.place(sim.box('cb-' + id, 'bd big ' + id + (T.st === 'fail' ? ' bad' : '')), x + 16, y + R.n[0] + (R.n[1] - 38) / 2, 38, 38).textContent = id;
+    html(line(sim, sim.box('cn-' + id, 'nm'), x + 66, y + R.n[0], 310, R.n[1]), 'team ' + id + '<span>' + HOW[id] + '</span>');
+    line(sim, sim.box('cf-' + id, 'ln' + (s.hot['f:' + id] ? ' hot' : '')), x + 16, y + R.l1[0], 370, R.l1[1], true).textContent = refLine(id, T);
+    line(sim, sim.box('ci-' + id, 'ln' + (T.st === 'fail' ? ' bad' : s.hot['i:' + id] ? ' hot' : '')), x + 16, y + R.l2[0], 370, R.l2[1], true)
+      .textContent = T.input + ' = "10.0.0.0/16"';
+    var rx = x + w - 222, rw = 206;
+    html(line(sim, sim.box('cu-' + id, 'val' + (s.hot['u:' + id] ? ' hot' : '')), rx, y + R.n[0], rw, R.n[1] - 2, true), '<span>uses</span>v' + T.uses);
+    line(sim, sim.box('cs-' + id, 'status ' + st[0]), rx, y + R.l1[0], rw, R.l1[1], true).textContent = st[1];
+    if (T.env) {
+      ['staging', 'production'].forEach(function (e, k) {
+        var v = T.env[e], cls = v === 'ok' ? 'read' : v === 'busy' ? 'busy' : '';
+        line(sim, sim.box('ce-' + id + e, 'status sm ' + cls), rx + k * (rw / 2 + 3), y + R.l2[0], rw / 2 - 3, R.l2[1], true).textContent = e;
+      });
+    } else {
+      var n = noteFor(s, id);
+      line(sim, sim.box('cx-' + id, 'sub ' + n[0]), rx - 10, y + R.l2[0], rw + 20, R.l2[1]).textContent = n[1];
+    }
+  }
+
+  Sim.create({
+    id: 'module-versions',
+    size: [1200, 540],
+    portrait: [640, 712],
+    autoDelay: 3400,
+    recap: {
+      remember: 'Depend on an exact module version: the producer can then release freely, and each consumer upgrades on purpose, in a reviewed and tested change, instead of whenever a new release lands.',
+      mistake: 'Using a module from its main branch or with no version constraint. Every release, a breaking one too, then reaches your next run unplanned, often on all environments at once.',
+      simplified: 'One module, one input renamed per major release, and plans reduced to pass or fail. In Terraform a version range such as ~> 1.2 needs a registry source; a Git source is pinned with ?ref= to a tag. The Terraform lock file records provider versions, not module versions; other tools lock module versions as well. Semantic versioning is a promise kept by people, so a minor release can still break something.',
+      lecture: 'Lecture 7'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      html(sim.place(sim.box('t1', 'ctitle'), G.t1[0] + 4, G.t1[1], G.t1[2] - 4, 40), 'Module<span>the producer releases versions</span>');
+      html(sim.place(sim.box('t2', 'ctitle'), G.t2[0] + 4, G.t2[1], G.t2[2] - 4, 40), 'Consumers<span>three projects that use it</span>');
+      drawModule(sim, s, G);
+      TEAMS.forEach(function (id, i) { drawTeam(sim, s, G, id, i); });
+    },
+
+    intro: { caption: 'Module network has one release, v1.2.0. Team A pins it, team B allows ~> 1.2 and team C follows the main branch.',
+      why: 'A module is a package that other projects use, so its producer and its consumers are often different teams. Each consumer chooses what it depends on: one exact version, a range of versions, or whatever the main branch has today.',
+      code: 'source = "git::git@example.com:modules/network.git?ref=v1.2.0"' },
+    steps: [
+      { caption: 'v1.3.0 adds an optional input. On their next init B and C take it, A stays on v1.2.0. All three plans pass.',
+        why: 'A MINOR release adds features and stays backwards compatible, so the range of B accepts it. A pin never moves by itself: A keeps v1.2.0 until it changes the pin. Which version a range gets depends on when init runs, for example a fresh init in CI.',
+        code: 'terraform init -upgrade',
+        run: async function (s, sim) {
+          release(s, 'minor', 'adds input flow_logs, optional', '1.3.0');
+          sim.render(); await sim.wait(1300);
+          await runAll(s, sim);
+        } },
+      { caption: 'v2.0.0 renames the input cidr to vpc_cidr. C gets it on its next run and its plan fails. B and A do not move.',
+        why: 'A MAJOR release may break the interface. Team C did not choose to upgrade: the producer chose for it. A failing plan is the lucky case; a change that still plans can replace resources. The range ~> 1.2 of B means 1.2.0 or newer, but below 2.0.0.',
+        code: 'version = "~> 1.2"   # at least 1.2.0, below 2.0.0',
+        run: async function (s, sim) {
+          release(s, 'major', 'renames input cidr to vpc_cidr', '2.0.0');
+          sim.render(); await sim.wait(1300);
+          await runAll(s, sim);
+        } },
+      { caption: 'Team C drops its work and renames the input to make its plan pass again. It upgraded, but not when it chose to.',
+        why: 'Following main means every release reaches you on your next run, ready or not, often on every environment at once. The fix is one line here; a bigger breaking change can keep the pipeline red for days.',
+        code: 'vpc_cidr = "10.0.0.0/16"',
+        run: function (s) { fixC(s); } },
+      { caption: 'Fix release v1.3.1: B takes it on its next init, A must bump its pin to get it, C is already on 2.x.',
+        why: 'A PATCH release only fixes; the interface stays the same. A range takes fixes on its own, and a lock file, where the tool keeps one, records the exact version used. A pin needs a deliberate bump, or the team falls behind on fixes.',
+        code: 'git tag v1.3.1 && git push origin v1.3.1',
+        run: async function (s, sim) {
+          release(s, 'patch', 'fixes a tagging bug, on the 1.x line', '1.3.1');
+          sim.render(); await sim.wait(1300);
+          await runAll(s, sim);
+        } },
+      { caption: 'A upgrades on purpose: one reviewed commit bumps the pin to v2.0.0 and renames the input; staging, then production.',
+        why: 'A pinned upgrade is a normal change: read the release notes, change the version and the inputs in one commit, review it, and let staging prove it before production. Now try the buttons: new releases, and upgrades of team A.',
+        code: 'source = "git::git@example.com:modules/network.git?ref=v2.0.0"',
+        buttons: ['minor', 'major', 'upgrade'],
+        run: function (s, sim) { return upgradeA(s, sim); } }
+    ],
+    buttons: {
+      minor: { label: 'Release minor', caption: 'The module releases a new MINOR version with one more optional input.',
+        why: 'A minor release stays compatible. Who gets it depends on what each team asked for: C on its next run, B only inside its range, A only when it bumps its pin.',
+        code: 'terraform init -upgrade',
+        run: async function (s, sim) {
+          var v = release(s, 'minor');
+          sim.render(); await sim.wait(800);
+          var moved = await runAll(s, sim, true), A = s.team.A, B = s.team.B;
+          sim.say(fit([
+            'v' + v + ' adds an input. C takes it on its next run' + (moved.B ? ', B too' : ', B stays on v' + B.uses) +
+              ', A stays on v' + A.uses + ' until it bumps.',
+            'v' + v + ' adds an input. C takes it on its next run; A stays on v' + A.uses + ' until it bumps.']));
+        } },
+      major: { label: 'Release major', caption: 'The module releases a new MAJOR version that renames the input again.',
+        why: 'Team C gets the breaking change on its next run, and its plan fails until it renames the input. The range of B and the pin of A keep them on the versions they chose.',
+        code: 'git tag v3.0.0 && git push origin v3.0.0',
+        run: async function (s, sim) {
+          var v = release(s, 'major');
+          sim.say(null, 'git tag v' + v + ' && git push origin v' + v);
+          sim.render(); await sim.wait(800);
+          await runAll(s, sim, true);
+          sim.say('v' + v + ' renames the input. C gets it on its next run and its plan fails. B and A do not move.');
+          await sim.wait(1800);
+          fixC(s);
+          sim.say(fit(['C renamed its input to ' + s.team.C.input + ' in a hurry; its plan passes again. A stays on v' +
+            s.team.A.uses + ', B on v' + s.team.B.uses + '.', 'C renamed its input in a hurry; its plan passes again.']));
+        } },
+      upgrade: { label: 'Upgrade A', caption: 'Team A bumps its pin to the newest release in a reviewed commit.',
+        why: 'An upgrade is a change like any other: one commit with the new version and any input changes, reviewed, then applied to staging before production.',
+        code: '',
+        run: async function (s, sim) {
+          var A = s.team.A, top = latest(s);
+          if (A.uses === top) {
+            sim.say('Team A is already on v' + top + ', the newest release. Release something first.', '');
+            return;
+          }
+          sim.say(null, 'source = "git::git@example.com:modules/network.git?ref=v' + top + '"');
+          var r = await upgradeA(s, sim, true);
+          sim.say(fit(['A moved from v' + r.from + ' to v' + r.to + (r.major ? ' and renamed its input' : '') +
+            ': one reviewed commit, staging, then production.', 'A moved to v' + r.to + ': reviewed, staging, then production.']));
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dependency graph · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+/* code: one card per resource block */
+.cc { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); padding: 5px 10px; overflow: hidden;
+  font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--edge); white-space: pre; }
+.cc .cl { border-radius: 4px; }
+.cc .cl.nw { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+.cc .rf { color: var(--info); font-weight: 700; border-radius: 4px; transition: background-color var(--t), color var(--t); }
+.cc .rf.dep { color: var(--m2-text); }
+.cc .rf.on { background: var(--accent); color: var(--accent-ink); }
+.cc .rf.warn { background: var(--warn-bg); color: var(--warn); }
+.cc .cv { color: var(--text); }
+.cc .cv.chg { background: var(--warn-bg); color: var(--warn); font-weight: 700; border-radius: 4px; }
+.cc.busy { border-color: var(--info); background: var(--info-bg); }
+.cc.del { border-color: var(--bad); background: var(--bad-bg); }
+.cc.warn { border-color: var(--warn); background: var(--warn-bg); }
+.cc.bad { border-color: var(--bad); }
+.cc.nw { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+/* graph nodes */
+.nd { border: 3px solid var(--edge); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.nd b { font-size: 19px; color: var(--edge); }
+.nd span { font-size: 14px; margin-top: 3px; color: var(--read); font-weight: 700; }
+.nd.sm b { font-size: 16px; }
+.nd.sm span { font-size: 13px; }
+.nd.plan { border: 2px dashed var(--line-strong); background: var(--surface-2); }
+.nd.plan span { color: var(--muted); font-weight: 400; }
+.nd.busy { border-color: var(--info); background: var(--info-bg); }
+.nd.busy span { color: var(--info); }
+.nd.del { border-color: var(--bad); background: var(--bad-bg); }
+.nd.del span, .nd.bad span { color: var(--bad); }
+.nd.bad { border-color: var(--bad); border-style: dashed; background: var(--bad-bg); }
+.nd.warn { border-color: var(--warn); background: var(--warn-bg); }
+.nd.warn span { color: var(--warn); }
+.nd.skip { border-color: var(--line-strong); background: var(--skip-bg); }
+.nd.skip b, .nd.skip span { color: var(--muted); font-weight: 400; }
+.nd.skip b { font-weight: 700; }
+.nd.hot { box-shadow: 0 0 0 4px var(--warn); }
+.nd .sp { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 50%; vertical-align: -1px;
+  border: 2px solid var(--info); border-top-color: transparent; animation: spin 900ms linear infinite; }
+.nd.del .sp { border-color: var(--bad); border-top-color: transparent; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* arrows: a line rotated by --a, with a head at its end */
+.edge { height: 3px; color: var(--muted); background: currentColor; transform-origin: 0 50%; transform: rotate(var(--a)); }
+.canvas .k.edge.is-new, .canvas .k.edge.is-gone { transform: rotate(var(--a)); }
+.edge i { position: absolute; right: -2px; top: -6.5px; width: 0; height: 0; border-style: solid;
+  border-width: 8px 0 8px 13px; border-color: transparent transparent transparent currentColor; }
+.edge.dep { background: repeating-linear-gradient(90deg, currentColor 0 9px, transparent 9px 15px); }
+.edge.on { color: var(--accent); }
+.edge.warn { color: var(--warn); }
+/* the time line: one slot per wave */
+.slot { border: 2px solid var(--line); border-radius: 10px; background: var(--surface); }
+.slot.on { border-color: var(--accent); box-shadow: var(--ring); }
+.slot.done { background: var(--surface-2); }
+.sl { font-size: 14px; font-weight: 700; color: var(--muted); line-height: 18px; text-align: center; white-space: nowrap; }
+.sl.on { color: var(--accent-text); }
+.wc { font-family: var(--font-mono); font-size: 14px; line-height: 20px; text-align: center; border-radius: 999px;
+  border: 2px solid var(--line-strong); background: var(--surface-2); color: var(--muted); white-space: nowrap; overflow: hidden; }
+.wc.sm { font-size: 13px; }
+.wc.add { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.wc.del { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.wc.upd { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.wc.bad { border-color: var(--bad); border-style: dashed; background: var(--bad-bg); color: var(--bad); }
+.axis { background: var(--line-strong); }
+.axh { width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 12px;
+  border-color: transparent transparent transparent var(--line-strong); }
+.axl { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 20px; white-space: nowrap; text-align: right; }
+.sum { font-size: 16px; font-weight: 700; color: var(--edge); line-height: 24px; white-space: nowrap; overflow: hidden; }
+.lgl { font-size: 14px; color: var(--muted); line-height: 24px; white-space: nowrap; }
+.lgs { height: 3px; background: var(--muted); }
+.lgs.dep { background: repeating-linear-gradient(90deg, var(--muted) 0 7px, transparent 7px 12px); }
+.empty { border: 2px dashed var(--line-strong); border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 16px; white-space: nowrap; }
+.status { font-size: 16px; font-weight: 700; line-height: 30px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  // the resources, in file order; row = their line in the graph
+  var ORDER = ['dns', 'web', 'bucket', 'subnet', 'sg', 'vpc', 'rule'];
+  var LABEL = { vpc: 'vpc', bucket: 'bucket', subnet: 'subnet', sg: 'sg', web: 'web-1', dns: 'dns', rule: 'egress rule' };
+  var CHIP = { rule: 'rule' };   // shorter names on the time line
+  var ROW = { subnet: 0, vpc: 1, web: 1, dns: 1, sg: 2, bucket: 3, rule: 3 };
+  // a reference (or depends_on) is an arrow from what is needed to what needs it
+  var EDGES = [
+    { id: 'e1', a: 'vpc', b: 'subnet' }, { id: 'e2', a: 'vpc', b: 'sg' }, { id: 'e3', a: 'subnet', b: 'web' },
+    { id: 'e4', a: 'sg', b: 'web' }, { id: 'e5', a: 'web', b: 'dns' }, { id: 'e6', a: 'sg', b: 'rule' },
+    { id: 'e7', a: 'rule', b: 'web', dep: true }
+  ];
+  var BUILD = ['e5', 'e3', 'e4', 'e1', 'e2'];   // the references in file order
+  var CIDRS = ['10.0.1.0/24', '10.0.2.0/24'];
+  var NODE = { busy: ['busy', 'creating', 1], del: ['del', 'destroying', 1], updating: ['busy', 'updating', 1],
+    gone: ['plan', 'destroyed'], rep: ['warn', 'to replace'], upd: ['warn', 'to update'], same: ['skip', 'no change'],
+    replaced: ['ok hot', 'replaced'], updated: ['ok hot', 'updated'] };
+  var SIGN = { add: '+ ', del: '- ', upd: '~ ' };
+
+  function fresh() {
+    return { built: false, seen: null, code: { rule: false, dep: false, cidr: CIDRS[0] }, applied: null,
+      ex: {}, st: {}, hotE: {}, newCode: {}, waves: null, cur: -1, sum: '', pill: ['', 'nothing created'] };
+  }
+  function nodes(s) { return ORDER.filter(function (n) { return n !== 'rule' || s.code.rule; }); }
+  function edges(s) {
+    return EDGES.filter(function (e) { return (e.b !== 'rule' && e.a !== 'rule') || (s.code.rule && (!e.dep || s.code.dep)); });
+  }
+  function deps(s, n) { return edges(s).filter(function (e) { return e.b === n; }).map(function (e) { return e.a; }); }
+  function depth(s, n) {
+    var d = deps(s, n);
+    return 1 + (d.length ? Math.max.apply(null, d.map(function (x) { return depth(s, x); })) : 0);
+  }
+  function maxDepth(s) { return Math.max.apply(null, nodes(s).map(function (n) { return depth(s, n); })); }
+  function count(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  /* Apply: everything not yet created, in waves. A wave starts what has all its arrows satisfied. */
+  async function apply(s, sim, fast) {
+    var w = fast ? 520 : 820;
+    s.st = {}; s.hotE = {};
+    if (s.ex.subnet && s.applied !== s.code.cidr) return replace(s, sim, w);
+    var todo = nodes(s).filter(function (n) { return !s.ex[n]; });
+    if (!todo.length) return { none: true };
+    var wave = {};
+    function wv(n) {
+      if (wave[n]) return wave[n];
+      var m = 0;
+      deps(s, n).forEach(function (d) { if (todo.indexOf(d) >= 0) m = Math.max(m, wv(d)); });
+      return (wave[n] = m + 1);
+    }
+    todo.forEach(wv);
+    var groups = [];
+    todo.forEach(function (n) { (groups[wave[n] - 1] = groups[wave[n] - 1] || []).push(n); });
+    s.waves = groups.map(function (g) { return g.map(function (n) { return { n: n, op: 'add' }; }); });
+    s.pill = ['busy', 'applying']; s.sum = '';
+    for (var k = 0; k < groups.length; k++) {
+      var g = groups[k], ruleReady = !!s.ex.rule;
+      s.cur = k; s.hotE = {};
+      g.forEach(function (n) {
+        s.st[n] = 'busy';
+        deps(s, n).forEach(function (d) { s.hotE[edgeId(s, d, n)] = 'on'; });
+      });
+      sim.render(); await sim.wait(w);
+      g.forEach(function (n, j) {
+        delete s.st[n];
+        var broken = n === 'web' && s.code.rule && !ruleReady;   // booted before the rule existed
+        s.ex[n] = broken ? 'broken' : 'ok';
+        if (broken) s.waves[k][j].bad = true;
+        if (n === 'subnet') s.applied = s.code.cidr;
+      });
+      s.hotE = {};
+      sim.render(); await sim.wait(w * 0.35);
+    }
+    s.cur = groups.length;
+    var bad = s.ex.web === 'broken';
+    s.pill = bad ? ['bad', 'web-1 boot failed'] : ['read', 'all created'];
+    s.sum = count(todo.length, 'resource') + ' in ' + count(groups.length, 'wave');
+    // the longest chain sets the time
+    var last = todo.filter(function (n) { return wave[n] === groups.length; })[0];
+    while (last) {
+      var prev = deps(s, last).filter(function (d) { return wave[d] === wave[last] - 1; })[0];
+      if (prev) s.hotE[edgeId(s, prev, last)] = 'on';
+      last = prev;
+    }
+    return { n: todo.length, waves: groups.length, bad: bad };
+  }
+
+  /* A new subnet range forces a new subnet; web-1 needs its new ID (replace), DNS the new IP (update). */
+  async function replace(s, sim, w) {
+    var seq = [];
+    if (s.ex.web) seq.push(['del', 'web']);
+    seq.push(['del', 'subnet'], ['add', 'subnet']);
+    if (s.ex.web) seq.push(['add', 'web']);
+    if (s.ex.dns) seq.push(['upd', 'dns']);
+    nodes(s).forEach(function (n) { if (s.ex[n]) s.st[n] = 'same'; });
+    s.st.subnet = 'rep';
+    if (s.ex.web) { s.st.web = 'rep'; s.hotE.e3 = 'warn'; }
+    if (s.ex.dns) { s.st.dns = 'upd'; s.hotE.e5 = 'warn'; }
+    s.waves = seq.map(function (x) { return [{ n: x[1], op: x[0] }]; });
+    s.cur = -1; s.pill = ['warn', 'replacing']; s.sum = '';
+    sim.render(); await sim.wait(w);
+    for (var k = 0; k < seq.length; k++) {
+      var op = seq[k][0], n = seq[k][1];
+      s.cur = k;
+      s.st[n] = op === 'del' ? 'del' : op === 'add' ? 'busy' : 'updating';
+      sim.render(); await sim.wait(w * 0.8);
+      if (op === 'del') { s.st[n] = 'gone'; delete s.ex[n]; }
+      else if (op === 'add') {
+        s.ex[n] = n === 'web' && s.code.rule && !s.ex.rule ? 'broken' : 'ok';
+        s.st[n] = 'replaced';
+        if (n === 'subnet') s.applied = s.code.cidr;
+      } else s.st[n] = 'updated';
+      sim.render(); await sim.wait(w * 0.3);
+    }
+    s.cur = seq.length;
+    var touched = s.ex.web ? (s.ex.dns ? 3 : 2) : 1, kept = nodes(s).filter(function (n) { return s.st[n] === 'same'; }).length;
+    s.pill = ['read', count(touched, 'resource') + ' changed'];
+    s.sum = touched + ' touched, ' + kept + ' untouched';
+    return { replace: true, kept: kept };
+  }
+
+  /* Destroy: the arrows backwards. A resource goes once nothing that needs it is left. */
+  async function destroy(s, sim, fast) {
+    var w = fast ? 420 : 820;
+    s.st = {}; s.hotE = {}; s.newCode = {};
+    var have = nodes(s).filter(function (n) { return s.ex[n]; });
+    if (!have.length) return { none: true };
+    var rw = {};
+    function r(n) {
+      if (rw[n]) return rw[n];
+      var m = 0;
+      edges(s).forEach(function (e) { if (e.a === n && have.indexOf(e.b) >= 0) m = Math.max(m, r(e.b)); });
+      return (rw[n] = m + 1);
+    }
+    have.forEach(r);
+    var groups = [];
+    have.forEach(function (n) { (groups[rw[n] - 1] = groups[rw[n] - 1] || []).push(n); });
+    s.waves = groups.map(function (g) { return g.map(function (n) { return { n: n, op: 'del' }; }); });
+    s.pill = ['busy', 'destroying']; s.sum = '';
+    for (var k = 0; k < groups.length; k++) {
+      s.cur = k;
+      groups[k].forEach(function (n) { s.st[n] = 'del'; });
+      sim.render(); await sim.wait(w);
+      groups[k].forEach(function (n) { s.st[n] = 'gone'; delete s.ex[n]; });
+      sim.render(); await sim.wait(w * 0.3);
+    }
+    s.cur = groups.length; s.applied = null;
+    s.pill = ['', 'nothing created'];
+    s.sum = count(have.length, 'resource') + ' in ' + count(groups.length, 'wave');
+    return { n: have.length, waves: groups.length };
+  }
+
+  function edgeId(s, a, b) {
+    var e = edges(s).filter(function (x) { return x.a === a && x.b === b; })[0];
+    return e ? e.id : '';
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { cx: 20, cw: 460, gx: 510, gy: 0, gw: 670, split: true, lh: 20, compact: false };
+    return { cx: 20, cw: 600, gx: 20, gy: 500, gw: 600, split: false, lh: 19, compact: true };
+  }
+
+  // the code of one block: lines of text and references
+  function R(e, t, dep) { return { r: e, t: t, dep: dep }; }
+  function blockLines(s, n, split) {
+    switch (n) {
+      case 'dns': return [['resource "aws_route53_record" "www"'], ['  records = [', R('e5', 'aws_instance.web.public_ip'), ']']];
+      case 'web':
+        var l = [['resource "aws_instance" "web"'], ['  subnet_id = ', R('e3', 'aws_subnet.web.id')]];
+        if (split) l.push(['  vpc_security_group_ids = ['], ['    ', R('e4', 'aws_security_group.web.id'), ']']);
+        else l.push(['  vpc_security_group_ids = [', R('e4', 'aws_security_group.web.id'), ']']);
+        if (s.code.dep) { var d = ['  depends_on = [', R('e7', 'aws_security_group_rule.out', true), ']']; d.nw = !!s.newCode.dep; l.push(d); }
+        return l;
+      case 'bucket': return [['resource "aws_s3_bucket" "hello"']];
+      case 'subnet':
+        return [['resource "aws_subnet" "web"'], ['  vpc_id     = ', R('e1', 'aws_vpc.main.id')],
+          ['  cidr_block = ', { c: '"' + s.code.cidr + '"', chg: !!s.newCode.cidr }]];
+      case 'sg': return [['resource "aws_security_group" "web"'], ['  vpc_id = ', R('e2', 'aws_vpc.main.id')]];
+      case 'vpc': return [['resource "aws_vpc" "main"'], ['  cidr_block = ', { c: '"10.0.0.0/16"' }]];
+      case 'rule': return [['resource "aws_security_group_rule" "out"'], ['  security_group_id = ', R('e6', 'aws_security_group.web.id')]];
+    }
+  }
+  function lineHtml(s, line) {
+    return '<div class="cl' + (line.nw ? ' nw' : '') + '">' + line.map(function (p) {
+      if (typeof p === 'string') return p;
+      if (p.c) return '<span class="cv' + (p.chg ? ' chg' : '') + '">' + p.c + '</span>';
+      var h = s.hotE[p.r];
+      return '<span class="rf' + (p.dep ? ' dep' : '') + (h ? ' ' + h : '') + '">' + p.t + '</span>';
+    }).join('') + '</div>';
+  }
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+
+  function nodeView(s, n) {
+    var st = s.st[n];
+    if (st) return NODE[st];
+    if (s.ex[n] === 'broken') return ['bad', 'boot failed'];
+    if (s.ex[n]) return ['ok', 'created'];
+    return ['plan', 'not created'];
+  }
+  function cardClass(s, n) {
+    var v = nodeView(s, n)[0];
+    if (s.newCode[n]) return ' nw';
+    return v === 'busy' ? ' busy' : v === 'del' ? ' del' : v === 'warn' ? ' warn' : v === 'bad' ? ' bad' : '';
+  }
+
+  Sim.create({
+    id: 'dependency-graph',
+    size: [1200, 540],
+    portrait: [640, 1000],
+    autoDelay: 3000,
+    recap: {
+      remember: 'References between resources make a dependency graph: the tool creates in waves, in parallel where nothing links resources and in order along the arrows, and destroys in reverse.',
+      mistake: 'Relying on file order, or leaving a need unexpressed: if web-1 needs something it does not refer to, the order is luck. Use a reference wherever a value can carry the need, and <code>depends_on</code> only where none can.',
+      simplified: 'Every resource takes one equal, illustrative time slot here, and waves run in lockstep. Real tools start each resource as soon as its own dependencies are done, and times differ a lot. <code>terraform graph</code> draws its arrows the other way, from a resource to what it needs.',
+      lecture: 'Lecture 5'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim), ns = nodes(s);
+
+      // code: one card per block, in file order
+      var ct = html(sim.box('ct', 'ctitle'), 'Code<span>in any order</span>');
+      sim.place(ct, G.cx, 0, G.cw, 40);
+      var y = 44;
+      ns.forEach(function (n) {
+        var lines = blockLines(s, n, G.split), h = lines.length * G.lh + 14;
+        var el = sim.box('cc-' + n, 'cc' + cardClass(s, n));
+        el.style.lineHeight = G.lh + 'px';
+        sim.place(html(el, lines.map(function (l) { return lineHtml(s, l); }).join('')), G.cx, y, G.cw, h);
+        y += h + 7;
+      });
+
+      // graph: title and status
+      var gx = G.gx, gy = G.gy, gw = G.gw;
+      html(sim.place(sim.box('gt', 'ctitle'), gx, gy, gw - 210, 40),
+        s.built ? 'Graph<span>from the references</span>' : 'Resources<span>as read</span>');
+      sim.place(sim.box('pill', 'status' + (s.pill[0] ? ' ' + s.pill[0] : '')), gx + gw - 200, gy + 4, 200, 34).textContent = s.pill[1];
+
+      // nodes: in file order before the graph is built, then one column per depth
+      var md = maxDepth(s), colW = gw / md, nw = Math.min(132, colW - 34), nh = G.compact ? 52 : 58;
+      var pitch = G.compact ? 68 : 74, R0 = gy + 52, pos = {};
+      ns.forEach(function (n, i) {
+        var p;
+        if (!s.built) p = { x: gx + (gw - 160) / 2, y: R0 + i * 68, w: 160 };
+        else p = { x: gx + (depth(s, n) - 1) * colW + (colW - nw) / 2, y: R0 + ROW[n] * pitch, w: nw };
+        pos[n] = p;
+        var v = nodeView(s, n);
+        var el = sim.box('nd-' + n, 'nd ' + v[0] + (p.w < 112 ? ' sm' : ''));
+        html(sim.place(el, p.x, p.y, p.w, nh), '<b>' + LABEL[n] + '</b><span>' + (v[2] ? '<i class="sp"></i>' : '') + v[1] + '</span>');
+      });
+
+      // arrows: from the right side of what is needed to the left side of what needs it
+      if (s.built) {
+        var es = edges(s).filter(function (e) { return !s.seen || s.seen[e.id]; });
+        function port(n, list, side) {   // spread several arrows over one side
+          var mine = list.filter(function (e) { return e[side] === n; });
+          return mine;
+        }
+        es.forEach(function (e) {
+          var A = pos[e.a], B = pos[e.b];
+          var outs = port(e.a, es, 'a').sort(function (p, q) { return pos[p.b].y - pos[q.b].y; });
+          var ins = port(e.b, es, 'b').sort(function (p, q) { return pos[p.a].y - pos[q.a].y; });
+          var oy = (outs.indexOf(e) - (outs.length - 1) / 2) * 12, iy = (ins.indexOf(e) - (ins.length - 1) / 2) * 12;
+          var x1 = A.x + A.w, y1 = A.y + nh / 2 + oy, x2 = B.x - 2, y2 = B.y + nh / 2 + iy;
+          var len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+          var h = s.hotE[e.id];
+          var el = sim.box('ed-' + e.id, 'edge' + (e.dep ? ' dep' : '') + (h ? ' ' + h : ''));
+          if (!el.firstChild) el.innerHTML = '<i></i>';
+          el.style.setProperty('--a', ang.toFixed(2) + 'deg');
+          sim.place(el, x1, y1 - 1.5, len, 3);
+        });
+
+        // the time line: one slot per wave of the last run
+        var top = gy + (G.compact ? 330 : 352), slotH = G.compact ? 100 : 108;
+        if (s.waves) {
+          var nW = s.waves.length, sw = gw / Math.max(nW, md);
+          s.waves.forEach(function (wave, k) {
+            var on = k === s.cur, done = k < s.cur, sx = gx + k * sw;
+            sim.place(sim.box('slot' + k, 'slot' + (on ? ' on' : done ? ' done' : '')), sx + 5, top, sw - 10, slotH);
+            sim.place(sim.box('sl' + k, 'sl' + (on ? ' on' : '')), sx + 5, top + 5, sw - 10, 18).textContent = 'wave ' + (k + 1);
+            wave.forEach(function (it, j) {
+              var cls = 'wc ' + (it.bad ? 'bad' : (done || on) ? it.op : '') + (sw < 150 ? ' sm' : '');
+              sim.place(sim.box('wc' + k + '-' + j, cls), sx + 10, top + 27 + j * 26, sw - 20, 24).textContent = SIGN[it.op] + (CHIP[it.n] || LABEL[it.n]);
+            });
+          });
+        } else {
+          sim.place(sim.box('empty', 'empty'), gx + 5, top, gw - 10, slotH).textContent = 'Apply and destroy run here, wave by wave';
+        }
+        var ay = top + slotH + 14;
+        sim.place(sim.box('axis', 'axis'), gx + 5, ay - 1.5, gw - 22, 3);
+        sim.place(sim.box('axh', 'axh'), gx + gw - 17, ay - 7);
+        sim.place(sim.box('axl', 'axl'), gx + gw - 85, ay + 10, 70, 20).textContent = 'time';
+        sim.place(sim.box('sum', 'sum'), gx + 5, ay + 8, gw - 390, 24).textContent = s.sum;
+        var lx = gx + gw - 95 - (s.code.dep ? 280 : 130);
+        sim.place(sim.box('lg1s', 'lgs'), lx, ay + 20, 26, 3);
+        sim.place(sim.box('lg1', 'lgl'), lx + 32, ay + 9, 90, 24).textContent = 'reference';
+        if (s.code.dep) {
+          sim.place(sim.box('lg2s', 'lgs dep'), lx + 128, ay + 20, 26, 3);
+          sim.place(sim.box('lg2', 'lgl'), lx + 160, ay + 9, 110, 24).textContent = 'depends_on';
+        }
+      }
+    },
+
+    intro: { caption: 'Six resource blocks in one file, in no useful order. Some use a value of another, like aws_vpc.main.id.',
+      why: 'A declarative tool does not run the blocks top to bottom. Each block describes one resource, and an expression like aws_vpc.main.id says: this one needs the VPC first. The order of the blocks, or how you split them into files, does not matter.',
+      code: 'vpc_id = aws_vpc.main.id' },
+    steps: [
+      { caption: 'The tool turns every reference into an arrow. vpc comes before subnet and sg; the bucket stands alone.',
+        why: 'This is the dependency graph. An arrow means: the resource on the left must exist first, because the one on the right needs its value. Nothing points to or from the bucket, so it can be created at any time.',
+        code: 'terraform graph',
+        run: async function (s, sim) {
+          s.built = true; s.seen = {};
+          sim.render(); await sim.wait(1000);
+          for (var i = 0; i < BUILD.length; i++) {
+            s.seen[BUILD[i]] = true; s.hotE = {}; s.hotE[BUILD[i]] = 'on';
+            sim.render(); await sim.wait(600);
+          }
+          s.seen = null; s.hotE = {};
+        } },
+      { caption: 'Apply runs in waves: vpc and bucket at once, then subnet and sg, then web-1, then dns. 4 waves, not 6.',
+        why: 'Everything whose arrows are satisfied starts at once, up to a limit of parallel operations. So the total time is set by the longest chain, vpc to subnet to web-1 to dns, not by the number of resources.',
+        code: 'terraform apply -parallelism=10',
+        run: function (s, sim) { return apply(s, sim); } },
+      { caption: 'A new subnet range forces a new subnet. Only what depends on it is touched: web-1 is replaced, dns updated.',
+        why: 'Some settings cannot change in place, so the subnet is replaced and gets a new ID. The arrows tell the tool who uses it: web-1 needs a new subnet_id, dns the new IP. vpc, sg and the bucket do not depend on the subnet and stay as they are.',
+        code: 'cidr_block = "10.0.2.0/24"',
+        run: async function (s, sim) {
+          s.code.cidr = CIDRS[1]; s.newCode = { cidr: true }; s.st = {}; s.hotE = {};
+          sim.render(); await sim.wait(1000);
+          await apply(s, sim);
+        } },
+      { caption: 'Destroy walks the arrows backwards: dns and the bucket first, the vpc last. Nothing goes while still in use.',
+        why: 'A subnet cannot be deleted while an instance still sits in it, and a VPC not while it has subnets. The same graph, read in reverse, gives a safe order. Nothing depends on the bucket, so it goes in the first wave.',
+        code: 'terraform destroy',
+        run: function (s, sim) { return destroy(s, sim); } },
+      { caption: 'You add an egress rule that the boot script of web-1 needs, with no reference. Both run in wave 3: install fails.',
+        why: 'The tool only knows what the code says. No arrow joins the rule and web-1, so they run in parallel and their order is luck: this time web-1 booted first, could not reach the internet and its package install failed. The apply still reports success.',
+        code: 'resource "aws_security_group_rule" "out"',
+        run: async function (s, sim) {
+          s.code.rule = true; s.newCode = { rule: true }; s.st = {}; s.hotE = { e6: 'on' };
+          sim.render(); await sim.wait(1400);
+          await apply(s, sim);
+        } },
+      { caption: 'depends_on adds the missing arrow. Built again from empty: rule in wave 3, web-1 in wave 4, dns in wave 5.',
+        why: 'depends_on is the exception, for a need that no value shows, like this rule. Prefer references: they carry the value and the order at once. Now try the buttons: Apply, Destroy, change the subnet, or remove depends_on and apply from empty.',
+        code: 'depends_on = [aws_security_group_rule.out]',
+        buttons: ['apply', 'destroy', 'subnet', 'dep'],
+        run: async function (s, sim) {
+          s.code.dep = true; s.newCode = { dep: true }; s.st = {}; s.hotE = { e7: 'on' };
+          sim.render(); await sim.wait(1400);
+          await destroy(s, sim, true);
+          s.newCode = { dep: true };
+          await apply(s, sim);
+        } }
+    ],
+    buttons: {
+      apply: { label: 'Apply', caption: 'The tool creates what is missing, in waves along the arrows.',
+        why: 'Apply starts every resource whose arrows are satisfied at once, then the next wave. When everything in the code already exists and matches it, apply does nothing.',
+        code: 'terraform apply -parallelism=10',
+        run: async function (s, sim) {
+          var r = await apply(s, sim, true);
+          if (r.none) sim.say(s.ex.web === 'broken' ? 'No changes: to the tool web-1 exists. The failed boot is in no state; replace web-1 to fix it.' :
+            'No changes: everything in the code already exists, so there is nothing to create.');
+          else if (r.replace) sim.say('Apply replaced the subnet and what needs its ID; ' + r.kept + ' resources stayed untouched.');
+          else sim.say('Apply created ' + count(r.n, 'resource') + ' in ' + count(r.waves, 'wave') + '.' +
+            (r.bad ? ' web-1 booted before the rule existed: install failed.' : ' The longest chain set the time.'));
+        } },
+      destroy: { label: 'Destroy', caption: 'The tool deletes everything, walking the arrows backwards.',
+        why: 'Destroy reverses the graph: a resource is deleted only when nothing that needs it is left. Resources nothing depends on, like the bucket, go in the first wave.',
+        code: 'terraform destroy',
+        run: async function (s, sim) {
+          var r = await destroy(s, sim, true);
+          sim.say(r.none ? 'Nothing to destroy: no resource exists.' :
+            'Destroy removed ' + count(r.n, 'resource') + ' in ' + count(r.waves, 'wave') + ', the last ones were what others needed first.');
+        } },
+      subnet: { label: 'Change subnet', caption: 'You change the subnet range in the code, then apply.',
+        why: 'A new range forces a new subnet. Apply replaces only the subnet and what needs its ID, and updates what needs the new IP. Everything else stays untouched.',
+        code: 'cidr_block = "10.0.2.0/24"',
+        run: async function (s, sim) {
+          s.code.cidr = s.code.cidr === CIDRS[0] ? CIDRS[1] : CIDRS[0];
+          s.newCode = { cidr: true }; s.st = {}; s.hotE = {};
+          sim.say(undefined, 'cidr_block = "' + s.code.cidr + '"');
+          if (!s.ex.subnet) { sim.say('The code now says ' + s.code.cidr + '. Nothing exists yet, so the next apply creates the subnet with it.'); return; }
+          sim.render(); await sim.wait(600);
+          var r = await apply(s, sim, true);
+          sim.say('Subnet now ' + s.code.cidr + ': subnet and web-1 replaced, dns updated; ' + r.kept + ' resources untouched.');
+        } },
+      dep: { label: function (s) { return s.code.dep ? 'Remove depends_on' : 'Add depends_on'; },
+        caption: 'You edit depends_on in web-1.',
+        why: 'depends_on adds an arrow that no reference expresses. The graph changes at once; nothing in the cloud changes, but the order matters the next time these resources are created.',
+        code: 'depends_on = [aws_security_group_rule.out]',
+        run: function (s, sim) {
+          s.code.dep = !s.code.dep; s.st = {};
+          s.newCode = s.code.dep ? { dep: true } : {}; s.hotE = s.code.dep ? { e7: 'on' } : {};
+          sim.say(s.code.dep ? 'web-1 waits for the rule again: wave 4, dns wave 5. Nothing in the cloud changes now.' :
+            'Without depends_on, web-1 and the rule share wave 3 again. The next apply from empty races.');
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

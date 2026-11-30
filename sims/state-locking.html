@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared state and locking · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.ctitle.sm { font-size: 24px; line-height: 32px; }
+.ctitle.sm span { font-size: 16px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.canvas .k.chip { z-index: 1; }   /* a state chip can move into a box drawn after it (local file to bucket) */
+.col.live { border: 3px solid var(--edge); }
+.col.on { border-color: var(--accent); box-shadow: var(--ring); }
+.col.bad { border: 2px dashed var(--bad); background: var(--bad-bg); }
+.col.none { border: 2px dashed var(--line-strong); background: transparent; display: flex; align-items: center;
+  justify-content: center; text-align: center; font-size: 19px; line-height: 26px; color: var(--muted); padding: 0 40px; }
+.status { font-size: 16px; font-weight: 700; line-height: 30px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.lab { font-size: 14px; font-weight: 700; line-height: 36px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+  white-space: nowrap; }
+.lab2 { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.lab2 b { color: var(--edge); }
+.val { font-family: var(--font-mono); font-size: 18px; line-height: 32px; padding: 0 10px; white-space: nowrap; overflow: hidden;
+  border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.val.add { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.val.del { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.val.imp { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.val.off { color: var(--muted); }
+.chip { font-family: var(--font-mono); font-size: 16px; line-height: 26px; text-align: center; white-space: nowrap; overflow: hidden;
+  border: 2px solid var(--line-strong); border-radius: 7px; background: var(--surface-2); color: var(--text); }
+.chip.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.empty { font-size: 15px; line-height: 26px; color: var(--muted); white-space: nowrap; border: 2px dashed var(--line-strong);
+  border-radius: 7px; text-align: center; }
+.repo { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.rnote { font-size: 15px; font-weight: 700; line-height: 20px; color: var(--warn); white-space: nowrap; text-align: right; overflow: hidden; }
+.file { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); display: flex; align-items: center;
+  justify-content: space-between; gap: 10px; padding: 0 12px; white-space: nowrap; overflow: hidden; }
+.file .fn { font-family: var(--font-mono); font-size: 17px; color: var(--edge); }
+.file.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.badge { flex: none; font-size: 14px; font-weight: 700; line-height: 24px; padding: 0 10px; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--edge); background: var(--edge); color: #ffffff; }
+.badge.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.lock { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); padding: 4px 12px; overflow: hidden;
+  white-space: nowrap; }
+.lock i { display: block; font-style: normal; font-family: var(--font-mono); font-size: 14px; line-height: 20px; color: var(--muted); }
+.lock b { display: block; font-size: 17px; line-height: 24px; color: var(--edge); overflow: hidden; text-overflow: ellipsis; }
+.lock.off { border-style: dashed; background: transparent; }
+.lock.off b { color: var(--muted); font-weight: 400; }
+.lock.free { border-color: var(--read); background: var(--read-bg); }
+.lock.free b { color: var(--read); }
+.lock.held { border-color: var(--bad); background: var(--bad-bg); }
+.lock.held b { color: var(--bad); }
+.lock.hot { box-shadow: var(--ring); }
+.res { border: 2px solid var(--edge); border-radius: 9px; background: var(--surface); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+.res b { font-family: var(--font-mono); font-size: 19px; font-weight: 400; color: var(--text); }
+.res span { font-size: 14px; color: var(--muted); margin-top: 3px; }
+.res.sm b { font-size: 17px; }
+.res.sm span { font-size: 13px; margin-top: 1px; }
+.res.in span { color: var(--read); font-weight: 700; }
+.res.lost { border: 2px dashed var(--warn); background: var(--warn-bg); }
+.res.lost span { color: var(--warn); font-weight: 700; }
+.res.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.res.lost.hot { border-color: var(--warn); }
+.wire { background: var(--line-strong); }
+.wire.dash { background: repeating-linear-gradient(90deg, var(--line-strong) 0 8px, transparent 8px 14px); }
+.wire.dash.v { background: repeating-linear-gradient(180deg, var(--line-strong) 0 8px, transparent 8px 14px); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.l { border-width: 8px 13px 8px 0; border-right-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.u { border-width: 0 8px 13px 8px; border-bottom-color: currentColor; }
+.ah.on { color: var(--accent); }
+.wl { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 20px; text-align: center; white-space: nowrap; }
+.wl.left { text-align: left; }
+.wl.on { color: var(--accent-text); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  /* Lock IDs as Terraform prints them (fictional); the card shows the first 8 characters. */
+  var LOCKS = ['6d1f0e2a-7b3c-4c55-9e1a-2f0b8d4c7a91', '9b47c2e1-5d3a-4f08-b6e2-7c1a0d9f3e54',
+    'c3e85a07-1f6b-4d92-a8c4-5e0b7d2f9a13', '41f9d6b2-8a0e-4b37-9c5d-0e7a3f1b6c28', 'e07a5c93-2b4d-4e61-8f0c-9a3d1b7e5f42'];
+  var BUSY = { reading: 'reading the state', locking: 'taking the lock', applying: 'applying', destroying: 'destroying its copy',
+    moving: 'moving the state', unlocking: 'force-unlocking' };
+
+  function eng(id, name, k) {
+    return { id: id, name: name, status: 'idle', change: { op: '+', k: k }, local: [], read: null, plan: '', wrote: 0,
+      applied: false, last: [], by: '' };
+  }
+  function fresh() {
+    return { mode: 'local', lockOn: false, A: eng('A', 'Anna', 'web-1#a'), B: eng('B', 'Ben', 'web-1#b'),
+      bucket: null, cloud: [], wires: {}, hot: {}, locks: 0 };
+  }
+  function nm(k) { return k.split('#')[0]; }
+  function changeText(c) { return !c ? '-' : c.op === 'import' ? 'import ' + nm(c.k) : c.op + ' ' + nm(c.k); }
+  function planOf(c, res) {
+    if (c.op === 'import') return 'import ' + nm(c.k);
+    if (c.op === '-') return res.indexOf(c.k) >= 0 ? '-1 ' + nm(c.k) : 'no changes';
+    return res.indexOf(c.k) >= 0 ? 'no changes' : '+1 ' + nm(c.k);
+  }
+  function statusOf(s, E) {
+    if (BUSY[E.status]) return ['busy', BUSY[E.status]];
+    if (E.status === 'done') return ['read', s.mode === 'local' ? 'applied' : 'applied, wrote v' + E.wrote];
+    if (E.status === 'failed') return ['bad', E.by === E.name ? 'failed: locked by her old run' : 'failed: locked by ' + E.by];
+    if (E.status === 'crashed') return ['bad', 'laptop crashed'];
+    return ['', 'idle'];
+  }
+  function lockId(s) {
+    if (s.locks < LOCKS.length) return LOCKS[s.locks];
+    var h = '', n = s.locks * 2654435761;   /* later IDs: a fixed pseudo-random hex string per count */
+    for (var i = 0; i < 32; i++) { n = (n * 1103515245 + 12345) % 2147483648; h += (n >> 16 & 15).toString(16); }
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20, 32);
+  }
+
+  /* ---------- the run, in parts (the race in step 3 interleaves them) ---------- */
+
+  function begin(s, E) {
+    if (E.applied && E.change && E.change.op !== 'import') E.change = { op: E.change.op === '+' ? '-' : '+', k: E.change.k };
+    E.applied = false; E.read = null; E.plan = ''; E.by = '';
+  }
+  /* Take the lock: create the lock file. Fails when another run (or a dead one) holds it. */
+  async function takeLock(s, sim, E, w) {
+    if (!s.lockOn) return true;
+    E.status = 'locking'; s.wires['w' + E.id] = true; s.hot.lock = true;
+    sim.render(); await sim.wait(w * 0.7);
+    s.wires['w' + E.id] = false;
+    if (s.bucket.lock) { E.status = 'failed'; E.by = s.bucket.lock.who; return false; }
+    s.bucket.lock = { who: E.name, id: lockId(s) }; s.locks++;
+    sim.render(); await sim.wait(w * 0.5);
+    return true;
+  }
+  /* Read the state into memory and plan against it; anything new since this engineer last saw the state is marked. */
+  async function readState(s, sim, E, w) {
+    var b = s.bucket, mine = E.change ? E.change.k : '';
+    E.status = 'reading'; s.wires['r' + E.id] = true;
+    E.read = { v: b.v, res: b.res.slice() };
+    E.read.res.forEach(function (k) { if (E.last.indexOf(k) < 0 && k !== mine) s.hot['rd-' + E.id + '-' + k] = true; });
+    E.plan = planOf(E.change, E.read.res);
+    sim.render(); await sim.wait(w);
+    s.wires['r' + E.id] = false;
+  }
+  function cloudChange(s, E) {
+    var c = E.change;
+    if (E.plan === 'no changes' || c.op === 'import') { if (c.op === 'import') s.hot['cl-' + c.k] = true; return; }
+    if (c.op === '+') { s.cloud.push(c.k); s.hot['cl-' + c.k] = true; }
+    else s.cloud = s.cloud.filter(function (k) { return k !== c.k; });
+  }
+  /* Write: what this run read, plus its own change, as the next version. The last writer wins. */
+  function writeState(s, E) {
+    var b = s.bucket, c = E.change, res = E.read.res.slice(), v = E.read.v + 1;
+    if (c.op === '-') res = res.filter(function (k) { return k !== c.k; });
+    else if (res.indexOf(c.k) < 0) res.push(c.k);
+    b.note = b.v >= v ? 'overwrote ' + b.by + '\'s v' + b.v : '';
+    b.res = res; b.v = v; b.by = E.name;
+    E.wrote = v; E.last = res.slice(); E.status = 'done'; E.applied = true;
+    s.wires['w' + E.id] = true; s.hot.file = true;
+    res.forEach(function (k) { if (c.k === k) s.hot['sc-' + k] = true; });
+  }
+  function release(s, E) { if (s.bucket.lock && s.bucket.lock.who === E.name) { s.bucket.lock = null; s.hot.lock = true; } }
+
+  /* A whole run, as the buttons use it. */
+  async function applyRun(s, sim, E, fast) {
+    var w = fast ? 520 : 850;
+    s.hot = {}; s.wires = {}; begin(s, E);
+    if (!(await takeLock(s, sim, E, w))) return { locked: E.by };
+    await readState(s, sim, E, w);
+    E.status = 'applying'; s.wires['c' + E.id] = true;
+    cloudChange(s, E);
+    sim.render(); await sim.wait(w);
+    s.wires['c' + E.id] = false;
+    writeState(s, E);
+    sim.render(); await sim.wait(w * 0.8);
+    s.wires = {}; release(s, E);
+    sim.render(); await sim.wait(w * 0.4);
+    return { ok: true, read: E.read.v, plan: E.plan, v: E.wrote };
+  }
+  /* The run dies after planning: nothing changed in the cloud, but its lock stays. */
+  async function crashRun(s, sim, E, fast) {
+    var w = fast ? 520 : 850;
+    s.hot = {}; s.wires = {}; begin(s, E);
+    if (!(await takeLock(s, sim, E, w))) return { locked: E.by };
+    await readState(s, sim, E, w);
+    E.status = 'crashed'; s.wires = {}; s.bucket.lock.dead = true;
+    sim.render(); await sim.wait(w * 0.6);
+    return { ok: true };
+  }
+  /* Local state: the laptop's own file is all the run reads and writes. */
+  async function localApply(s, sim, E) {
+    var k = E.change.k;
+    E.status = 'reading'; E.plan = planOf(E.change, E.local);
+    sim.render(); await sim.wait(800);
+    E.status = 'applying'; s.wires['c' + E.id] = true; s.cloud.push(k); s.hot['cl-' + k] = true;
+    sim.render(); await sim.wait(850);
+    s.wires = {}; E.local.push(k); s.hot['sc-' + k] = true; E.status = 'done'; E.applied = true;
+    sim.render(); await sim.wait(600);
+  }
+
+  /* ---------- drawing ---------- */
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true, tA: [20, 4, 300], tS: [400, 4, 400], tB: [880, 4, 300],
+      A: [20, 50, 300, 270], S: [400, 50, 400, 270], B: [880, 50, 300, 270], C: [20, 380, 1160, 150],
+      resW: 170, resH: 72, perRow: 6, resY: 54, k: { st: 12, ch: 58, sl: 104, cp: 130, pl: 214 } };
+    return { land: false, tA: [10, 244, 300], tS: [10, 0, 620], tB: [330, 244, 300],
+      A: [10, 290, 300, 234], S: [10, 40, 620, 196], B: [330, 290, 300, 234], C: [10, 566, 620, 150],
+      resW: 186, resH: 44, perRow: 3, resY: 46, k: { st: 10, ch: 50, sl: 94, cp: 116, pl: 190 } };
+  }
+
+  /* An arrow from (x1,y1) to (x2,y2), horizontal or vertical, with a head at the end. */
+  function wire(sim, key, x1, y1, x2, y2, on, dash, label, lx, ly, lw, left) {
+    var cls = on ? ' on' : '';
+    if (y1 === y2) {
+      var r = x2 > x1, a = Math.min(x1, x2), b = Math.max(x1, x2);
+      sim.place(sim.box(key, 'wire' + (dash ? ' dash' : '') + cls), r ? a : a + 12, y1 - 1.5, b - a - 12, 3);
+      sim.place(sim.box(key + '-h', 'ah ' + (r ? 'r' : 'l') + cls), r ? b - 13 : a, y1 - 8);
+    } else {
+      var d = y2 > y1, t = Math.min(y1, y2), u = Math.max(y1, y2);
+      sim.place(sim.box(key, 'wire' + (dash ? ' dash v' : '') + cls), x1 - 1.5, d ? t : t + 12, 3, u - t - 12);
+      sim.place(sim.box(key + '-h', 'ah ' + (d ? 'd' : 'u') + cls), x1 - 8, d ? u - 13 : t);
+    }
+    if (label) sim.place(sim.box(key + '-l', 'wl' + (left ? ' left' : '') + cls), lx, ly, lw, 20).textContent = label;
+  }
+
+  function chips(sim, s, keys, prefix, hotPrefix, x, y, w, per, cw) {
+    var gap = 8, chW = cw || Math.floor((w - gap * (per - 1)) / per);
+    keys.forEach(function (k, i) {
+      var hot = s.hot[hotPrefix + k];
+      sim.place(sim.box(prefix + k, 'chip' + (hot ? ' hot' : '')), x + (i % per) * (chW + gap), y + Math.floor(i / per) * 36, chW, 30)
+        .textContent = nm(k);
+    });
+  }
+
+  function drawEng(sim, s, E, R, K) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], st = statusOf(s, E), id = E.id;
+    var cls = st[0] === 'bad' && E.status === 'crashed' ? ' bad' : st[0] === 'busy' ? ' on' : '';
+    sim.place(sim.box('e' + id, 'col' + cls), x, y, w, h);
+    sim.place(sim.box('e' + id + '-st', 'status ' + st[0]), x + 14, y + K.st, w - 28, 34).textContent = st[1];
+    sim.place(sim.box('e' + id + '-cl', 'lab'), x + 14, y + K.ch, 90, 36).textContent = 'change';
+    var c = E.change, cc = !c ? ' off' : c.op === '+' ? ' add' : c.op === '-' ? ' del' : ' imp';
+    sim.place(sim.box('e' + id + '-cv', 'val' + cc), x + 104, y + K.ch, w - 118, 36).textContent = changeText(c);
+    var lab, keys = [], prefix = 'rd-' + id + '-';
+    if (s.mode === 'local') { lab = 'local <b>terraform.tfstate</b>'; keys = E.local; prefix = 'sc-'; }
+    else if (E.read) { lab = 'read <b>v' + E.read.v + '</b> from the bucket'; keys = E.read.res; }
+    else lab = E.status === 'failed' ? 'nothing read: stopped by the lock' : 'no copy: the state is in the bucket';
+    html(sim.place(sim.box('e' + id + '-sl', 'lab2'), x + 14, y + K.sl, w - 28, 20), lab);
+    if (keys.length) chips(sim, s, keys, prefix, prefix, x + 14, y + K.cp, w - 28, 3);
+    else if (s.mode === 'local') sim.place(sim.box('e' + id + '-se', 'empty'), x + 14, y + K.cp, w - 28, 30).textContent = 'empty';
+    sim.place(sim.box('e' + id + '-pl', 'lab'), x + 14, y + K.pl, 90, 36).textContent = 'plan';
+    var p = E.plan, pc = !p || p === 'no changes' ? ' off' : p[0] === '+' ? ' add' : p[0] === '-' ? ' del' : ' imp';
+    sim.place(sim.box('e' + id + '-pv', 'val' + pc), x + 104, y + K.pl, w - 118, 36).textContent = p || '-';
+  }
+
+  function drawBucket(sim, s, R) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], b = s.bucket;
+    if (!b) {
+      sim.place(sim.box('bk-none', 'col none'), x, y, w, h).textContent = 'No shared state yet: each laptop keeps its own state file.';
+      return;
+    }
+    var on = s.wires.rA || s.wires.rB || s.wires.wA || s.wires.wB;
+    sim.place(sim.box('bk', 'col live' + (on ? ' on' : '')), x, y, w, h);
+    sim.place(sim.box('bk-repo', 'repo'), x + 16, y + 12, w - 32, 20).textContent = 'bucket infra-state';
+    if (b.note) sim.place(sim.box('bk-note', 'rnote'), x + w - 236, y + 12, 220, 20).textContent = b.note;
+    html(sim.place(sim.box('bk-file', 'file' + (s.hot.file ? ' hot' : '')), x + 14, y + 40, w - 28, 40),
+      '<span class="fn">terraform.tfstate</span><span class="badge' + (b.note ? ' warn' : '') + '">v' + b.v + ', by ' + b.by + '</span>');
+    var per = w > 500 ? 6 : 3;
+    if (b.res.length) chips(sim, s, b.res, 'sc-', 'sc-', x + 14, y + 92, w - 28, per);
+    else sim.place(sim.box('bk-empty', 'empty'), x + 14, y + 92, w - 28, 30).textContent = 'no resources';
+    var L = b.lock, lc = !s.lockOn ? 'off' : L ? 'held' : 'free';
+    var txt = !s.lockOn ? 'locking is off: no lock file' : L ? 'locked by ' + L.who + ', ID ' + L.id.slice(0, 8) : 'free: no run holds the lock';
+    html(sim.place(sim.box('bk-lock', 'lock ' + lc + (s.hot.lock && s.lockOn ? ' hot' : '')), x + 14, y + h - 68, w - 28, 56),
+      '<i>' + (s.lockOn ? 'terraform.tfstate.tflock' : 'lock') + '</i><b>' + txt + '</b>');
+  }
+
+  function drawCloud(sim, s, R, G) {
+    var x = R[0], y = R[1], w = R[2], h = R[3];
+    sim.place(sim.box('cloud', 'col live'), x, y, w, h);
+    html(sim.place(sim.box('cloud-t', 'ctitle sm'), x + 16, y + 8, w - 32, 32), 'Cloud<span>what really exists</span>');
+    if (!s.cloud.length) {
+      sim.place(sim.box('cloud-empty', 'empty'), x + 16, y + G.resY, w - 32, 30).textContent = 'nothing yet';
+      return;
+    }
+    s.cloud.forEach(function (k, i) {
+      var sub, cls = 'res' + (G.land ? '' : ' sm');
+      if (s.mode === 'local') {
+        var who = s.A.local.indexOf(k) >= 0 ? 'Anna' : s.B.local.indexOf(k) >= 0 ? 'Ben' : '';
+        sub = who ? 'in ' + who + '\'s state' : 'in no state';
+      } else if (s.bucket.res.indexOf(k) >= 0) { sub = 'in the state'; cls += ' in'; }
+      else { sub = 'not in the state'; cls += ' lost'; }
+      if (s.hot['cl-' + k]) cls += ' hot';
+      var col = i % G.perRow, row = Math.floor(i / G.perRow);
+      html(sim.place(sim.box('cl-' + k, cls), x + 16 + col * (G.resW + 12), y + G.resY + row * (G.resH + 8), G.resW, G.resH),
+        '<b>' + nm(k) + '</b><span>' + sub + '</span>');
+    });
+  }
+
+  Sim.create({
+    id: 'state-locking',
+    size: [1200, 540],
+    portrait: [640, 720],
+    autoDelay: 3000,
+    recap: {
+      remember: 'Keep the state in one shared place and let one run change it at a time: with a lock, a second apply fails or waits instead of overwriting the first one.',
+      mistake: 'Force-unlocking because a run seems slow, or running with <code>-lock=false</code>. If the other run is still alive, both write the state and one change drops out of it. Find out who holds the lock and make sure that run is gone first.',
+      simplified: 'Each engineer applies only their own change; in a real team both changes are merged in Git first, and a plan from out-of-date code would try to undo the other change. v1, v2 stand for the state serial. The crashed run dies before it changes the cloud. Pipelines and Atlantis (see its sim) serialize applies too.',
+      lecture: 'Lecture 5'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim), remote = s.mode === 'remote';
+      html(sim.place(sim.box('t-A', 'ctitle'), G.tA[0] + 4, G.tA[1], G.tA[2] - 4, 40), 'Anna' + (G.land ? '<span>engineer A</span>' : ''));
+      html(sim.place(sim.box('t-S', 'ctitle'), G.tS[0] + 4, G.tS[1], G.tS[2] - 4, 40),
+        'State<span>' + (remote ? 'one shared file' : 'one file per laptop') + '</span>');
+      html(sim.place(sim.box('t-B', 'ctitle'), G.tB[0] + 4, G.tB[1], G.tB[2] - 4, 40), 'Ben' + (G.land ? '<span>engineer B</span>' : ''));
+      drawEng(sim, s, s.A, G.A, G.k);
+      drawEng(sim, s, s.B, G.B, G.k);
+      drawBucket(sim, s, G.S);
+      drawCloud(sim, s, G.C, G);
+      var W = s.wires, A = G.A, B = G.B, S = G.S, C = G.C;
+      if (remote) {
+        if (G.land) {
+          var yr = 150, yw = 232, aR = A[0] + A[2], bL = B[0], sL = S[0], sR = S[0] + S[2];
+          wire(sim, 'w-rA', sL - 4, yr, aR + 4, yr, W.rA, true, 'reads', aR, yr - 28, sL - aR);
+          wire(sim, 'w-wA', aR + 4, yw, sL - 4, yw, W.wA, false, 'writes', aR, yw - 28, sL - aR);
+          wire(sim, 'w-rB', sR + 4, yr, bL - 4, yr, W.rB, true, 'reads', sR, yr - 28, bL - sR);
+          wire(sim, 'w-wB', bL - 4, yw, sR + 4, yw, W.wB, false, 'writes', sR, yw - 28, bL - sR);
+        } else {
+          var top = S[1] + S[3] + 4, bot = A[1] - 4;
+          [[A, 'A'], [B, 'B']].forEach(function (p) {
+            var R = p[0], xr = R[0] + 196, xw = R[0] + 282;
+            wire(sim, 'w-r' + p[1], xr, top, xr, bot, W['r' + p[1]], true, 'reads', xr - 66, top + 18, 58);
+            wire(sim, 'w-w' + p[1], xw, bot, xw, top, W['w' + p[1]], false, 'writes', xr + 8, top + 18, xw - xr - 16);
+          });
+        }
+      }
+      [[A, 'A'], [B, 'B']].forEach(function (p) {
+        var R = p[0], cx = R[0] + R[2] / 2, y1 = R[1] + R[3] + 4, y2 = C[1] - 4;
+        wire(sim, 'w-c' + p[1], cx, y1, cx, y2, W['c' + p[1]], false, 'changes', cx + 12, y1 + (y2 - y1) / 2 - 10, 90, true);
+      });
+    },
+
+    intro: { caption: 'Anna and Ben look after the same infrastructure with the same code. Each runs Terraform on their own laptop.',
+      why: 'Terraform keeps a state file, its record of what it created. Without a backend block that file is written on the laptop that runs apply, so each person keeps a separate record of the same cloud.',
+      code: 'terraform init   # no backend block: the state stays local' },
+    steps: [
+      { caption: 'Anna applies: web-1 is created and her local state records it. Ben applies the same code and makes a second web-1.',
+        why: 'Ben\'s state file is empty, so his plan says +1. Two servers now run, each known to one laptop; with a unique name, his apply would fail on a name conflict instead. A local state cannot be shared.',
+        code: 'terraform apply   # writes ./terraform.tfstate',
+        run: async function (s, sim) {
+          await localApply(s, sim, s.A);
+          await sim.wait(500);
+          s.hot = {};
+          await localApply(s, sim, s.B);
+        } },
+      { caption: 'Ben destroys his copy. Anna moves her state into a bucket: now both read and write one state file, v1.',
+        why: 'Remote state lives in shared storage, set in a backend block, so every person and pipeline works from the same record. That file describes the whole infrastructure and can contain secrets: protect it, turn on versioning and limit who can read it.',
+        code: 'terraform init -migrate-state',
+        run: async function (s, sim) {
+          var A = s.A, B = s.B;
+          s.hot = {}; A.status = 'idle'; A.plan = ''; A.change = null;
+          B.status = 'destroying'; B.plan = '-1 web-1'; B.change = { op: '-', k: 'web-1#b' }; s.wires = { cB: true };
+          sim.render(); await sim.wait(900);
+          s.cloud = s.cloud.filter(function (k) { return k !== 'web-1#b'; }); B.local = [];
+          sim.render(); await sim.wait(700);
+          B.status = 'idle'; B.plan = ''; B.change = null; s.wires = {}; A.status = 'moving';
+          sim.render(); await sim.wait(600);
+          s.bucket = { v: 1, res: A.local.slice(), by: 'Anna', note: '', lock: null };
+          A.local = []; s.mode = 'remote'; s.wires = { wA: true }; s.hot = { file: true };
+          A.last = s.bucket.res.slice(); B.last = s.bucket.res.slice();
+          sim.render(); await sim.wait(900);
+          A.status = 'idle'; s.wires = {}; A.applied = false; B.applied = false;
+        } },
+      { caption: 'Both read v1 and apply at once. Ben writes v2 last, over Anna\'s v2: web-2 still runs, but the state forgot it.',
+        why: 'Nothing stops two runs at once. Each writes what it read plus its own change, so the last write wins. web-2 is orphaned now: no plan will change or destroy it, and a plan may even create a second one.',
+        code: 'terraform apply   # both at the same time, no lock',
+        run: async function (s, sim) {
+          var A = s.A, B = s.B;
+          s.hot = {}; A.change = { op: '+', k: 'web-2' }; B.change = { op: '+', k: 'db-1' };
+          sim.render(); await sim.wait(900);
+          await Promise.all([readState(s, sim, A, 950), readState(s, sim, B, 950)]);
+          s.hot = {};
+          [A, B].forEach(function (E) { E.status = 'applying'; s.wires['c' + E.id] = true; cloudChange(s, E); });
+          sim.render(); await sim.wait(1000);
+          s.wires = {};
+          writeState(s, A);
+          sim.render(); await sim.wait(1300);
+          s.wires = {}; s.hot = {};
+          writeState(s, B);
+          sim.render(); await sim.wait(1000);
+          s.wires = {};
+        } },
+      { caption: 'Locking on. Anna\'s apply takes the lock to import web-2 back. Ben\'s apply fails: state locked by Anna.',
+        why: 'With use_lockfile, a run first creates a lock file next to the state, and only one run can create it. Ben\'s run stops before it reads anything, so it cannot overwrite Anna\'s work. It fails at once by default; -lock-timeout makes it wait instead.',
+        code: 'backend "s3" { use_lockfile = true }',
+        run: async function (s, sim) {
+          var A = s.A, B = s.B;
+          s.hot = { lock: true }; s.wires = {}; s.lockOn = true;
+          [A, B].forEach(function (E) { E.status = 'idle'; E.read = null; E.plan = ''; E.applied = false; });
+          A.change = { op: 'import', k: 'web-2' }; B.change = { op: '+', k: 'web-3' };
+          sim.render(); await sim.wait(1000);
+          s.hot = {};
+          await takeLock(s, sim, A, 900);
+          await readState(s, sim, A, 900);
+          A.status = 'applying'; s.wires.cA = true; cloudChange(s, A);
+          sim.render(); await sim.wait(700);
+          await takeLock(s, sim, B, 900);
+          sim.render(); await sim.wait(400);
+        } },
+      { caption: 'Anna writes v3 and releases the lock. Ben tries again: he reads v3 with web-2 in it, and his plan only adds web-3.',
+        why: 'One change at a time: each run starts from the state the last run wrote, so nothing is lost. Pipelines that run one apply per state at a time, and tools like Atlantis, serialize applies too.',
+        code: 'terraform apply   # takes the lock, plans against v3',
+        run: async function (s, sim) {
+          var A = s.A, B = s.B;
+          s.hot = {}; s.wires = {};
+          writeState(s, A);
+          sim.render(); await sim.wait(900);
+          s.wires = {}; release(s, A);
+          sim.render(); await sim.wait(900);
+          await applyRun(s, sim, B);
+        } },
+      { caption: 'Anna\'s laptop dies during her run. Nothing releases the lock, so Ben\'s apply fails: state locked by Anna.',
+        why: 'A lock is just a file: if the run that made it dies, nobody deletes it. The error shows who holds it, since when, and its ID. Waiting does not help: every run on this state stops until a person acts.',
+        code: 'terraform apply -lock-timeout=5m   # waiting does not help here',
+        run: async function (s, sim) {
+          var A = s.A, B = s.B;
+          s.hot = {}; s.wires = {};
+          [A, B].forEach(function (E) { E.status = 'idle'; E.read = null; E.plan = ''; E.applied = false; });
+          A.change = { op: '+', k: 'web-4' }; B.change = { op: '+', k: 'db-2' };
+          sim.render(); await sim.wait(900);
+          await crashRun(s, sim, A);
+          await sim.wait(500);
+          s.hot = {}; begin(s, B);
+          await takeLock(s, sim, B, 900);
+        } },
+      { caption: 'Ben checks with Anna that her run is dead, then force-unlocks it by its lock ID. Now try the buttons.',
+        why: 'force-unlock deletes someone else\'s lock: first ask the holder and check that no pipeline still runs, or two writers race again. A run killed mid-apply may also have changed the cloud without saving it.',
+        code: 'terraform force-unlock c3e85a07-1f6b-4d92-a8c4-5e0b7d2f9a13',
+        buttons: ['applyA', 'applyB', 'crashA', 'unlock'],
+        run: async function (s, sim) {
+          var B = s.B;
+          s.hot = {}; s.wires = {}; B.status = 'unlocking'; B.by = '';
+          sim.render(); await sim.wait(1100);
+          s.bucket.lock = null; s.hot.lock = true;
+          sim.render(); await sim.wait(700);
+          B.status = 'idle';
+        } }
+    ],
+    buttons: {
+      applyA: { label: 'Anna applies', caption: 'Anna runs terraform apply.',
+        why: 'A normal run: take the lock, read the latest state, plan against it, change the cloud, write the next version, release the lock. If the lock is taken, the run fails before it reads or changes anything.',
+        code: 'terraform apply',
+        run: async function (s, sim) { sim.say(runText(s, s.A, await applyRun(s, sim, s.A, true))); } },
+      applyB: { label: 'Ben applies', caption: 'Ben runs terraform apply.',
+        why: 'A normal run: take the lock, read the latest state, plan against it, change the cloud, write the next version, release the lock. If the lock is taken, the run fails before it reads or changes anything.',
+        code: 'terraform apply',
+        run: async function (s, sim) { sim.say(runText(s, s.B, await applyRun(s, sim, s.B, true))); } },
+      crashA: { label: 'Anna crashes', caption: 'Anna starts an apply, and her laptop dies.',
+        why: 'A run that dies (a closed laptop, a lost network, a killed pipeline job) cannot delete its lock. The lock then blocks every run on this state, even the owner\'s next one, until someone removes it.',
+        code: 'terraform apply',
+        run: async function (s, sim) {
+          var r = await crashRun(s, sim, s.A, true);
+          sim.say(r.locked ? 'Anna\'s run cannot even start: the lock from her crashed run is still in the bucket.' :
+            'Anna\'s laptop dies after she took the lock. The lock stays in the bucket until someone force-unlocks it.');
+        } },
+      unlock: { label: 'Force unlock', caption: 'Ben removes the lock by hand.',
+        why: 'Only for a lock whose run is really gone: ask the holder and check the pipelines first. Removing a live run\'s lock lets two writers race again, the very thing the lock prevents.',
+        code: 'terraform force-unlock <LOCK_ID>',
+        run: async function (s, sim) {
+          var L = s.bucket.lock, B = s.B;
+          s.hot = {}; s.wires = {};
+          if (!L) { sim.say('There is no lock to remove: no run holds the state. force-unlock is only for a lock whose run is gone.'); return; }
+          B.status = 'unlocking'; B.by = '';
+          sim.say(null, 'terraform force-unlock ' + L.id);
+          sim.render(); await sim.wait(700);
+          s.bucket.lock = null; s.hot.lock = true; B.status = 'idle';
+          sim.render(); await sim.wait(300);
+          sim.say('Ben checks that ' + L.who + '\'s run is gone, then force-unlocks lock ' + L.id.slice(0, 8) + '. The state is free again.');
+        } }
+    }
+  });
+
+  function runText(s, E, r) {
+    if (r.locked) {
+      var dead = s.bucket.lock && s.bucket.lock.dead;
+      if (r.locked === E.name) return E.name + '\'s new run fails: her crashed run still holds the lock. Check it is gone, then force-unlock.';
+      return E.name + '\'s apply fails: the state is locked by ' + r.locked + (dead ? ', whose run is gone. Only a force-unlock helps.' : '.');
+    }
+    if (r.plan === 'no changes') return E.name + ' took the lock, read v' + r.read + ', found no changes, wrote v' + r.v + ' and released the lock.';
+    return E.name + ' took the lock, read v' + r.read + ', applied ' + r.plan + ', wrote v' + r.v + ' and released the lock.';
+  }
+})();
+</script>
+</body>
+</html>

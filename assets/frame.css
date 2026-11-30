@@ -8,7 +8,10 @@
 @font-face { font-family: "PT Sans"; src: url(fonts/PTSans-Bold.woff2) format("woff2");
   font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url(fonts/JetBrainsMono-Regular.woff2) format("woff2");
-  font-weight: 100 800; font-style: normal; font-display: swap; }   /* variable font, default instance 400 */
+  font-weight: 100 800; font-style: normal; font-display: swap; }
+/* JetBrains Mono joins ->, ~> and >= into arrows (contextual alternates); code must show the characters as typed. */
+body { font-variant-ligatures: no-contextual; }
+   /* variable font, default instance 400 */
 
 :root {
   /* XA palette */
@@ -209,6 +212,12 @@ a.card:hover { box-shadow: var(--shadow); border-color: var(--line-strong); }
 .card.coming h3 { color: var(--muted); }
 .card .num { position: absolute; top: 12px; right: 14px; font-family: var(--font-mono); font-size: .8rem; color: var(--skip); }
 .card .ic { width: 64px; height: 40px; margin-bottom: 4px; }
+/* poster of a built sim across the top of its card (index.html swaps in the GIF on hover) */
+.card .pv { display: none; }
+.card.has-pv .pv { display: block; width: calc(100% + 36px); max-width: none; margin: -16px -18px 6px; aspect-ratio: 800 / 470;
+  object-fit: cover; border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.card.has-pv .ic { display: none; }
+.card.has-pv .num { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
 .card h3 { margin: 0; font-size: 1.12rem; color: var(--edge); line-height: 1.25; }
 .card p { margin: 0; color: var(--muted); font-size: .95rem; }
 .card .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }

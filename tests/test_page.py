@@ -19,9 +19,10 @@ EXPECTED_IDS = (
     "push-pull", "partial-state",
     "plan-and-state", "dependency-graph", "state-locking",
     "module-versions", "quality-pipeline",
-    "gitops-loop", "change-flow",
+    "gitops-loop", "change-flow", "gitops-pipeline", "terransible", "atlantis-pr",
+    "k8s-control-loop", "argocd-sync",
 )
-EXPECTED_GROUPS = ("concepts", "images", "servers", "resources", "modularity", "workflows")  # start page sections, in order
+EXPECTED_GROUPS = ("concepts", "images", "servers", "resources", "modularity", "workflows", "kubernetes")  # start page sections, in order
 LECTURES = {
     "idempotence": 1, "desired-state": 1, "imperative-declarative": 1,
     "golden-image": 2, "bake-or-boot": 2,
@@ -29,6 +30,8 @@ LECTURES = {
     "plan-and-state": 5, "dependency-graph": 5, "state-locking": 5,
     "module-versions": 7, "quality-pipeline": 7,
     "gitops-loop": 9, "change-flow": 9,
+    "gitops-pipeline": 10, "terransible": 10, "atlantis-pr": 10,
+    "k8s-control-loop": 10, "argocd-sync": 10,
 }
 RECAP_KEYS = ("remember", "mistake", "simplified", "lecture")
 MAX_CAPTION = 120

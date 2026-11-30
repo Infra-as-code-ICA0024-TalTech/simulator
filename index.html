@@ -27,6 +27,21 @@
 <footer class="site-footer">&copy; 2011-<span id="year">2026</span> Andrey Adamovich &middot; <a href="https://extremeautomation.io" rel="noopener">extremeautomation.io</a></footer>
 <script>
 document.getElementById('year').textContent = new Date().getFullYear();
+/* Built sims have a poster (sims/<id>.png) and a GIF (sims/<id>.gif), made by tools/record.py in the Pages
+   build. The card shows the poster and plays the GIF on hover or focus; without them it keeps its icon. */
+function preview(card, id) {
+  var img = document.createElement('img');
+  var poster = 'sims/' + id + '.png', gif = 'sims/' + id + '.gif';
+  img.className = 'pv'; img.alt = ''; img.src = poster;
+  img.addEventListener('load', function () { card.classList.add('has-pv'); });
+  img.addEventListener('error', function () { if (img.src.indexOf(gif) < 0) img.remove(); else img.src = poster; });
+  function play(on) { var want = on ? gif : poster; if (img.isConnected && img.getAttribute('src') !== want) img.src = want; }
+  card.addEventListener('mouseenter', function () { play(true); });
+  card.addEventListener('mouseleave', function () { play(false); });
+  card.addEventListener('focus', function () { play(true); });
+  card.addEventListener('blur', function () { play(false); });
+  card.insertBefore(img, card.firstChild);
+}
 (function () {
   var main = document.getElementById('groups');
   var n = 0;
@@ -53,6 +68,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
       card.querySelector('h3').textContent = s.title;
       card.querySelector('p').textContent = s.idea;
       card.querySelector('.b-info').textContent = 'Lecture ' + s.lecture;
+      if (ready) preview(card, s.id);
       grid.appendChild(card);
     });
     main.appendChild(sec);

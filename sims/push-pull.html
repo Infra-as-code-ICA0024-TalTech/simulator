@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push vs pull · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.col.on { border-color: var(--accent); box-shadow: var(--ring); }
+.repo { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.cm { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); display: flex; align-items: center;
+  gap: 10px; padding: 0 10px; overflow: hidden; white-space: nowrap; }
+.cm .sha { font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: var(--edge); flex: none; }
+.cm .msg { font-size: 16px; color: var(--text); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cm .tg { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid var(--edge); background: var(--edge); color: #ffffff; }
+.cm.old .msg, .cm.old .sha { color: var(--muted); }
+.cm.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.fn { font-family: var(--font-mono); font-size: 14px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.big { font-family: var(--font-mono); font-size: 46px; line-height: 56px; font-weight: 700; color: var(--edge); text-align: center;
+  font-variant-numeric: tabular-nums; }
+.clkp { font-family: var(--font-mono); font-size: 18px; line-height: 30px; text-align: center; color: var(--edge);
+  background: var(--surface); border: 2px solid var(--line-strong); border-radius: 999px; white-space: nowrap; }
+.sub { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; text-align: center; overflow: hidden; }
+.sub.left { text-align: left; }
+.nm { font-size: 21px; font-weight: 700; color: var(--edge); line-height: 28px; white-space: nowrap; overflow: hidden; }
+.status { font-size: 15px; font-weight: 700; line-height: 28px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.hc { font-family: var(--font-mono); font-size: 14px; line-height: 20px; text-align: center; white-space: nowrap;
+  border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.hc.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.srv { border: 3px solid var(--edge); border-radius: 12px; background: var(--surface); }
+.srv.drift { border-color: var(--warn); }
+.srv.off { border: 3px dashed var(--line-strong); background: var(--surface-2); }
+.srv.unreach { border: 3px dashed var(--bad); background: var(--surface-2); }
+.srv.on { border-color: var(--accent); box-shadow: var(--ring); }
+.sn { font-size: 19px; font-weight: 700; color: var(--edge); line-height: 26px; white-space: nowrap; }
+.tp { font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line-strong); color: var(--muted); background: var(--skip-bg); }
+.tp.on { border-color: var(--accent); color: var(--accent-text); background: var(--surface); }
+.tp.dim { opacity: .45; }
+.ver { font-family: var(--font-mono); font-size: 20px; display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface-2); color: var(--text); }
+.ver.ok { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.ver.old { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.ver.hand { border: 2px dashed var(--warn); background: var(--warn-bg); color: var(--warn); }
+.ver.none { border: 2px dashed var(--line-strong); background: transparent; color: var(--muted); font-size: 16px; }
+.ver.off { border-color: var(--line-strong); background: var(--skip-bg); color: var(--skip); }
+.ln { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; text-align: center; overflow: hidden; }
+.ln.warn { color: var(--warn); font-weight: 700; }
+.ln.bad { color: var(--bad); font-weight: 700; }
+.ln.read { color: var(--read); font-weight: 700; }
+.wire { background: var(--line-strong); }
+.wire.on { background: var(--accent); }
+.wire.bad { background: var(--bad); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.l { border-width: 8px 13px 8px 0; border-right-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.on { color: var(--accent); }
+.ah.bad { color: var(--bad); }
+.wl { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 20px; white-space: nowrap; }
+.divider { background: var(--line); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var MSGS = ['base config', 'enable gzip', 'workers 8', 'add headers', 'keepalive', 'rotate logs', 'upload 20m',
+    'TLS 1.3'];
+  var EVERY = 30;   // minutes between agent runs (illustrative; the Puppet agent default)
+  var HANDS = ['web-2', 'web-4', 'web-1'];
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* Minutes since 10:00 as a clock time. */
+  function hhmm(m) { var x = ((600 + m) % 1440 + 1440) % 1440; return pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
+
+  function server(name, v, last, offset) {
+    return { name: name, v: v, last: last, offset: offset, hand: false, off: false, unreach: false, reg: v > 0, running: false };
+  }
+  function fresh() {
+    var names = ['web-1', 'web-2', 'web-3', 'web-4'], offs = [5, 12, 21, 28];
+    return {
+      t: 0, commits: [{ v: 1, msg: MSGS[0] }], hot: {}, edits: 0,
+      push: { servers: names.map(function (n) { return server(n, 1, -20, 0); }), inv: names.slice(),
+        status: '', text: 'idle', last: -20, wires: {} },
+      pull: { servers: names.map(function (n, i) { return server(n, 1, offs[i] - EVERY, offs[i]); }), nodes: names.slice(), wire: null }
+    };
+  }
+  function head(s) { return s.commits[s.commits.length - 1].v; }
+  function find(L, name) { for (var i = 0; i < L.servers.length; i++) if (L.servers[i].name === name) return L.servers[i]; return null; }
+  function both(s, name, fn) { [s.push, s.pull].forEach(function (L) { var S = find(L, name); if (S) fn(S, L); }); }
+  function inSync(s, S) { return S.v === head(s) && !S.hand; }
+
+  /* The next agent run strictly after minute t: every EVERY minutes, at the server's own minute. */
+  function nextRun(S, t) { return t + 1 + ((((S.offset - t - 1) % EVERY) + EVERY) % EVERY); }
+
+  function commit(s, msg) {
+    var c = { v: head(s) + 1, msg: msg || MSGS[s.commits.length % MSGS.length] };
+    s.commits.push(c);
+    s.hot['c:' + c.v] = true;
+    return c;
+  }
+  function setOff(s, name, off) { both(s, name, function (S) { S.off = off; if (!off) S.unreach = false; }); }
+  function boot(s, name) {
+    s.push.servers.push(server(name, 0, null, 0));
+    s.pull.servers.push(server(name, 0, null, (s.t + 3) % EVERY));   // the agent starts at boot and runs soon after
+  }
+  function remove(s, name) {
+    [s.push, s.pull].forEach(function (L) { L.servers = L.servers.filter(function (S) { return S.name !== name; }); });
+    s.push.inv = s.push.inv.filter(function (n) { return n !== name; });
+    s.pull.nodes = s.pull.nodes.filter(function (n) { return n !== name; });
+  }
+  function handEdit(s, name) { both(s, name, function (S) { S.hand = true; }); }
+  function addUnlisted(s) {
+    var added = [];
+    s.push.servers.forEach(function (S) {
+      if (s.push.inv.indexOf(S.name) < 0) { s.push.inv.push(S.name); s.hot['i:' + S.name] = true; added.push(S.name); }
+    });
+    return added;
+  }
+
+  /* Push: the control machine connects to every server in the inventory, all in the same run. */
+  async function pushRun(s, sim, fast) {
+    var P = s.push, want = head(s), changed = 0, unreach = [];
+    P.status = 'busy'; P.text = 'running'; P.wires = {};
+    P.servers.forEach(function (S) { if (P.inv.indexOf(S.name) >= 0) P.wires[S.name] = S.off ? 'bad' : 'on'; });
+    sim.render(); await sim.wait(fast ? 450 : 900);
+    P.servers.forEach(function (S) {
+      if (P.inv.indexOf(S.name) < 0) return;
+      if (S.off) { S.unreach = true; unreach.push(S.name); return; }
+      if (!inSync(s, S)) changed++;
+      S.v = want; S.hand = false; S.last = s.t;
+    });
+    P.last = s.t;
+    sim.render(); await sim.wait(fast ? 350 : 700);
+    P.wires = {};
+    P.status = unreach.length ? 'warn' : 'read';
+    P.text = (changed ? changed + ' changed' : 'no changes') + (unreach.length ? ', ' + unreach.length + ' unreachable' : '');
+    return { changed: changed, unreach: unreach };
+  }
+
+  /* Pull: time passes until minute `to`; each online agent runs at its own minutes and fetches the code. */
+  async function advance(s, sim, to, fast) {
+    var runs = [], want = head(s), res = { changed: [], at: {}, reg: [] };
+    s.pull.servers.forEach(function (S) {
+      if (S.off) return;
+      for (var m = nextRun(S, s.t); m <= to; m += EVERY) runs.push([m, S]);
+    });
+    runs.sort(function (a, b) { return a[0] - b[0]; });
+    for (var i = 0; i < runs.length; i++) {
+      var m = runs[i][0], S = runs[i][1];
+      var change = !inSync(s, S), k = (fast ? 0.5 : 1) * (change ? 1 : 0.45);   // a run with nothing to fetch is quick
+      s.t = m; S.running = true; s.pull.wire = S.name;
+      sim.render(); await sim.wait(520 * k);
+      if (!S.reg) { S.reg = true; s.pull.nodes.push(S.name); s.hot['n:' + S.name] = true; res.reg.push(S.name); }
+      if (change) { res.changed.push(S.name); res.at[S.name] = m; }
+      S.v = want; S.hand = false; S.last = m;
+      sim.render(); await sim.wait(380 * k);
+      S.running = false; s.pull.wire = null;
+    }
+    s.t = to;
+    return res;
+  }
+
+  /* Runtime captions: the first candidate of at most 120 characters, else the last one. */
+  function fit(list) {
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].length <= 120) return list[i];
+    return list[list.length - 1];
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true, gitT: [20, 0, 230], git: [20, 48, 230, 300], clock: [20, 364, 230, 170],
+      srvX: 552, cardW: 116, gap: 12, cardH: 134, card: [40, 36, 84, 106], divider: [290, 270, 890, 2],
+      lanes: { push: { title: [290, 0, 890], hub: [290, 48, 220, 206], srvY: 120, busY: 84, label: [570, 56, 600] },
+               pull: { title: [290, 280, 890], hub: [290, 328, 220, 206], srvY: 328, busY: 496, label: [570, 506, 600] } } };
+    return { land: false, gitT: [10, 0, 300], clockP: [440, 2, 190, 34], git: [10, 40, 620, 104],
+      srvX: 10, cardW: 116, gap: 10, cardH: 124, card: [37, 32, 76, 98], divider: [10, 448, 620, 2],
+      lanes: { push: { title: [10, 152, 620], hub: [10, 192, 620, 84], srvY: 316, busY: 294 },
+               pull: { title: [10, 454, 620], hub: [10, 662, 620, 84], srvY: 498, busY: 640 } } };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* Lines: a horizontal one from xa to xb (head 'l' at the left end or 'r' at the right), a vertical one down. */
+  function hline(sim, key, xa, xb, y, cls, head) {
+    var a = Math.min(xa, xb), b = Math.max(xa, xb), l = a + (head === 'l' ? 12 : 0), r = b - (head === 'r' ? 12 : 0);
+    sim.place(sim.box(key, 'wire ' + cls), l, y - 1.5, r - l, 3);
+    if (head) sim.place(sim.box(key + '-h', 'ah ' + head + ' ' + cls), head === 'r' ? b - 13 : a, y - 8);
+  }
+  function vline(sim, key, x, ya, yb, cls, head) {
+    sim.place(sim.box(key, 'wire ' + cls), x - 1.5, ya, 3, yb - ya - (head ? 12 : 0));
+    if (head) sim.place(sim.box(key + '-h', 'ah d ' + cls), x - 8, yb - 13);
+  }
+
+  function drawGit(sim, s, G) {
+    var t = G.gitT, g = G.git, x = g[0], y = g[1], w = g[2], h = g[3];
+    html(sim.place(sim.box('git-t', 'ctitle'), t[0] + 4, t[1], t[2], 40), 'Git<span>the same code</span>');
+    sim.place(sim.box('git', 'col'), x, y, w, h);
+    sim.place(sim.box('repo', 'repo'), x + 14, y + 8, w - 28, 20).textContent = 'repo web-config';
+    var rowH = G.land ? 40 : 30, pitch = rowH + (G.land ? 7 : 4), K = G.land ? 5 : 2;
+    s.commits.slice(-K).reverse().forEach(function (c, i) {
+      html(sim.place(sim.box('cm-' + c.v, 'cm' + (i ? ' old' : '') + (s.hot['c:' + c.v] ? ' hot' : '')),
+        x + 12, y + 34 + i * pitch, w - 24, rowH),
+        '<span class="sha">v' + c.v + '</span><span class="msg">' + esc(c.msg) + '</span>' + (i ? '' : '<span class="tg">HEAD</span>'));
+    });
+    if (G.land) {
+      var k = G.clock;
+      sim.place(sim.box('clk', 'col'), k[0], k[1], k[2], k[3]);
+      sim.place(sim.box('clk-l', 'fn'), k[0] + 14, k[1] + 10, k[2] - 28, 18).textContent = 'time (illustrative)';
+      sim.place(sim.box('clk-t', 'big'), k[0], k[1] + 36, k[2], 56).textContent = hhmm(s.t);
+      sim.place(sim.box('clk-s', 'sub'), k[0] + 10, k[1] + 104, k[2] - 20, 20).textContent = 'agents run every ' + EVERY + ' min';
+      sim.place(sim.box('clk-s2', 'sub'), k[0] + 10, k[1] + 128, k[2] - 20, 20).textContent = 'each at its own minute';
+    } else {
+      var p = G.clockP;
+      sim.place(sim.box('clk-t', 'clkp'), p[0], p[1], p[2], p[3]).textContent = 'time ' + hhmm(s.t);
+    }
+  }
+
+  function slotX(G, i) { return G.srvX + i * (G.cardW + G.gap); }
+
+  /* One server card: name, a tag (SSH or agent), the version it runs, and two short lines. */
+  function drawServer(sim, s, G, key, S, x, y, isPush) {
+    var w = G.cardW, h = G.cardH, P = s.push, listed = P.inv.indexOf(S.name) >= 0, C = G.card;
+    var cls = S.off ? (S.unreach ? 'unreach' : 'off') : S.running ? 'on' : S.hand ? 'drift' : '';
+    sim.place(sim.box(key, 'srv ' + cls), x, y, w, h);
+    sim.place(sim.box(key + '-n', 'sn'), x + 9, y + 6, 70, 26).textContent = S.name;
+    sim.place(sim.box(key + '-tp', 'tp' + (S.running || (isPush && P.wires[S.name] === 'on') ? ' on' : '') + (S.off ? ' dim' : '')),
+      x + w - 52, y + 10, 44, 22).textContent = isPush ? 'SSH' : 'agent';
+    var vc = S.off ? 'off' : S.v === 0 ? 'none' : S.hand ? 'hand' : S.v === head(s) ? 'ok' : 'old';
+    sim.place(sim.box(key + '-v', 'ver ' + vc), x + 10, y + C[0], w - 20, C[1]).textContent = S.v ? 'v' + S.v : 'empty';
+    var l1, l2;
+    if (isPush) {
+      l1 = [S.last == null ? 'never run' : 'last run ' + hhmm(S.last), ''];
+      l2 = S.off ? (S.unreach ? ['unreachable', 'bad'] : ['offline', '']) : !listed ? ['not in inventory', 'warn'] :
+        S.hand ? ['edited by hand', 'warn'] : S.v !== head(s) ? ['behind Git', 'warn'] : ['in sync', 'read'];
+    } else {
+      l1 = S.hand ? ['edited by hand', 'warn'] : S.off ? ['offline', ''] : S.last == null ? ['registering', ''] : ['ran ' + hhmm(S.last), ''];
+      l2 = S.off ? ['agent stopped', ''] : ['next ' + hhmm(nextRun(S, s.t)), ''];
+    }
+    sim.place(sim.box(key + '-l1', 'ln ' + l1[1]), x + 4, y + C[2], w - 8, 20).textContent = l1[0];
+    sim.place(sim.box(key + '-l2', 'ln ' + l2[1]), x + 4, y + C[3], w - 8, 20).textContent = l2[0];
+  }
+
+  /* The hub: the control machine with its inventory (push) or the config server with its nodes (pull). */
+  function drawHub(sim, s, G, id, R) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], isPush = id === 'push', L = s[id];
+    var busy = isPush ? L.status === 'busy' : !!L.wire, want = head(s);
+    sim.place(sim.box(id + '-hub', 'col' + (busy ? ' on' : '')), x, y, w, h);
+    var name = isPush ? 'Control machine' : 'Config server';
+    var stCls = isPush ? L.status : 'read', stTxt = isPush ? L.text : 'serves v' + want;
+    var n = L.servers.filter(function (S) { return inSync(s, S); }).length;
+    var sub = isPush ? 'last run ' + hhmm(L.last) : 'up to date: ' + n + ' of ' + L.servers.length;
+    var list = isPush ? L.inv : L.nodes, lbl = isPush ? 'inventory' : 'nodes', hk = isPush ? 'i:' : 'n:';
+    if (G.land) {
+      sim.place(sim.box(id + '-nm', 'nm'), x + 14, y + 8, w - 28, 28).textContent = name;
+      sim.place(sim.box(id + '-st', 'status ' + stCls), x + 12, y + 42, w - 24, 32).textContent = stTxt;
+      sim.place(sim.box(id + '-sub', 'sub left'), x + 14, y + 80, w - 28, 20).textContent = sub;
+      sim.place(sim.box(id + '-fn', 'fn'), x + 14, y + 106, w - 28, 18).textContent = isPush ? 'inventory.yml' : 'registered nodes';
+      list.forEach(function (nm, i) {
+        sim.place(sim.box(id + '-hc-' + nm, 'hc' + (s.hot[hk + nm] ? ' hot' : '')), x + 14 + (i % 2) * 98, y + 128 + Math.floor(i / 2) * 25, 92, 22)
+          .textContent = nm;
+      });
+    } else {
+      sim.place(sim.box(id + '-nm', 'nm'), x + 12, y + 8, 200, 28).textContent = name;
+      sim.place(sim.box(id + '-st', 'status ' + stCls), x + 214, y + 8, 220, 30).textContent = stTxt;
+      sim.place(sim.box(id + '-sub', 'sub'), x + 440, y + 13, w - 450, 20).textContent = sub;
+      sim.place(sim.box(id + '-fn', 'fn'), x + 12, y + 56, 96, 18).textContent = lbl;
+      list.forEach(function (nm, i) {
+        sim.place(sim.box(id + '-hc-' + nm, 'hc' + (s.hot[hk + nm] ? ' hot' : '')), x + 110 + i * 100, y + 52, 92, 24).textContent = nm;
+      });
+    }
+  }
+
+  function drawLane(sim, s, G, id) {
+    var C = G.lanes[id], L = s[id], isPush = id === 'push', t = C.title, hub = C.hub;
+    html(sim.place(sim.box(id + '-t', 'ctitle'), t[0] + 4, t[1], t[2] - 4, 40), isPush ?
+      'Push<span>a control machine connects in to every server over SSH</span>' :
+      'Pull<span>an agent on each server connects out on its own timer</span>');
+    drawHub(sim, s, G, id, hub);
+    var xs = L.servers.map(function (S, i) { return slotX(G, i) + G.cardW / 2; });
+    var lastX = xs[xs.length - 1], firstX = xs[0], any = false;
+    L.servers.forEach(function (S, i) {
+      var x = slotX(G, i), cx = xs[i], st;
+      if (isPush) {
+        st = L.wires[S.name] || '';
+        if (st) any = true;
+        vline(sim, id + '-d-' + S.name, cx, C.busY, C.srvY, st, true);
+      } else {
+        st = L.wire === S.name ? 'on' : '';
+        if (st) any = true;
+        vline(sim, id + '-d-' + S.name, cx, C.srvY + G.cardH, C.busY, st, false);
+      }
+      drawServer(sim, s, G, id + '-s-' + S.name, S, x, C.srvY, isPush);
+    });
+    var bus = any ? 'on' : '';
+    if (G.land) {
+      if (isPush) hline(sim, id + '-bus', hub[0] + hub[2] + 4, lastX + 1.5, C.busY, bus, null);
+      else hline(sim, id + '-bus', hub[0] + hub[2] + 4, lastX + 1.5, C.busY, bus, 'l');
+      sim.place(sim.box(id + '-wl', 'wl'), C.label[0], C.label[1], C.label[2], 20).textContent =
+        isPush ? 'SSH from the control machine, in to each server' : 'HTTPS from each agent, out to the config server';
+    } else {
+      var hx = hub[0] + hub[2] / 2;
+      hline(sim, id + '-bus', Math.min(firstX, hx) - 1.5, Math.max(lastX, hx) + 1.5, C.busY, bus, null);
+      if (isPush) vline(sim, id + '-conn', hx, hub[1] + hub[3] + 2, C.busY + 1.5, bus, false);
+      else vline(sim, id + '-conn', hx, C.busY - 1.5, hub[1] - 2, bus, true);
+    }
+  }
+
+  function clearHot(s) { s.hot = {}; }
+
+  Sim.create({
+    id: 'push-pull',
+    size: [1200, 540],
+    portrait: [640, 750],
+    autoDelay: 3200,
+    recap: {
+      remember: 'Push: a control machine connects to every server and changes it when someone runs the tool. Pull: an agent on each server fetches its configuration on a timer, so servers that were away, new or edited by hand catch up by themselves.',
+      mistake: 'Assuming a push run reached every server. A server that was unreachable or missing from the inventory is skipped and stays old until the next run, so read the run summary, and often run on a schedule too. With pull, forgetting that a change needs up to one agent interval to land everywhere.',
+      simplified: 'One version number stands for a whole server configuration. The clock and the 30-minute interval are illustrative (30 minutes is the Puppet agent default). A new agent usually needs its certificate accepted first. Agent tools can also be driven from a workstation without a server, as the course demos do.',
+      lecture: 'Lecture 3'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      drawGit(sim, s, G);
+      drawLane(sim, s, G, 'push');
+      var d = G.divider;
+      sim.place(sim.box('div', 'divider'), d[0], d[1], d[2], d[3]);
+      drawLane(sim, s, G, 'pull');
+    },
+
+    intro: { caption: 'The same four web servers and the same code in Git, delivered two ways: pushed from one machine, or pulled by agents.',
+      why: 'Push needs network access and credentials (SSH) from the control machine to every server, and a list of them: the inventory. Pull needs an agent on every server and a config server; servers only connect out, and each asks for the configuration of its own name.',
+      code: '' },
+    steps: [
+      { caption: 'v2 is committed and someone runs the playbook: all four push servers get v2 in one run. Pull servers still have v1.',
+        why: 'With push, delivery happens when someone, or CI, starts a run. Every server changes in the same run, and its summary shows the result for all of them at once. With pull, nobody starts anything: the new code waits until each agent asks.',
+        code: 'ansible-playbook -i inventory.yml site.yml',
+        run: async function (s, sim) {
+          clearHot(s); s.t = 1; commit(s, MSGS[1]);
+          sim.render(); await sim.wait(1000);
+          s.t = 2; await pushRun(s, sim);
+        } },
+      { caption: 'Over the next 30 minutes each pull agent runs on its own timer and fetches v2: web-1 at 10:05, web-4 last at 10:28.',
+        why: 'Each agent runs every 30 minutes at its own minute, so a change rolls out over one interval, not at once. That spreads the load on the config server, but there is no single run that shows the whole result: each agent reports on its own.',
+        code: 'puppet config set runinterval 30m --section agent',
+        run: function (s, sim) { clearHot(s); return advance(s, sim, 30); } },
+      { caption: 'web-3 goes offline, then v3 goes out. Push: web-3 is unreachable and skipped. Pull: web-3 misses its 10:51 run.',
+        why: 'A push run reaches only the servers it can connect to: web-3 shows up as unreachable in the run summary and keeps v2. The agent on web-3 cannot run while its server is down, so it misses its slot too.',
+        code: 'ansible-playbook -i inventory.yml site.yml   # web-3: UNREACHABLE',
+        run: async function (s, sim) {
+          clearHot(s); s.t = 31; setOff(s, 'web-3', true);
+          sim.render(); await sim.wait(900);
+          s.t = 32; commit(s, MSGS[2]);
+          sim.render(); await sim.wait(800);
+          s.t = 33; await pushRun(s, sim);
+          await advance(s, sim, 60);
+        } },
+      { caption: 'web-3 is back. Its pull agent catches up to v3 at 11:21 by itself; the push web-3 stays on v2 until the next run.',
+        why: 'The agent needs nobody: once web-3 is back, its next run fetches v3. With push, web-3 stays on v2 until someone notices the unreachable host and runs the playbook again. That is why push runs are often scheduled as well.',
+        code: 'ansible-playbook -i inventory.yml site.yml --limit web-3',
+        run: async function (s, sim) {
+          clearHot(s); s.t = 62; setOff(s, 'web-3', false);
+          sim.render(); await sim.wait(800);
+          await advance(s, sim, 90);
+        } },
+      { caption: 'New server web-5 boots. Its pull agent registers and configures itself; the push web-5 stays empty: not in inventory.',
+        why: 'A new pull server boots with the agent already installed (from the image or cloud-init), registers with the config server and gets the configuration for its own name. With push, someone has to add web-5 to the inventory, or use a dynamic one, and run the playbook.',
+        code: 'systemctl enable --now puppet   # in the image or cloud-init',
+        run: async function (s, sim) {
+          clearHot(s); s.t = 92; boot(s, 'web-5');
+          sim.render(); await sim.wait(800);
+          await advance(s, sim, 120);
+        } },
+      { caption: 'Someone edits web-2 by hand in both fleets. The pull agent sets it back at 12:12; the push web-2 keeps the edit.',
+        why: 'A hand edit is drift. The agent compares the server with the code on every run, so it sets web-2 back within one interval. With push, nothing looks at web-2 until the next run, so the edit stays, usually unnoticed.',
+        code: 'ssh web-2 sudo vi /etc/nginx/nginx.conf',
+        run: async function (s, sim) {
+          clearHot(s); s.t = 122; handEdit(s, 'web-2'); s.edits = 1;
+          sim.render(); await sim.wait(900);
+          await advance(s, sim, 150);
+        } },
+      { caption: 'Someone adds web-5 to the inventory and runs the playbook: one run fixes web-2, web-3 and web-5. Both fleets match Git.',
+        why: 'Push is simpler to start: no agents and no server, only SSH, and every run shows its result at once. Pull needs agents and a config server to run and secure, but it scales to large fleets and heals itself. Now try the buttons: they act on both fleets.',
+        code: 'ansible-playbook -i inventory.yml site.yml',
+        buttons: ['commit', 'offline', 'server', 'hand'],
+        run: async function (s, sim) {
+          clearHot(s); s.t = 152; s.push.inv.push('web-5'); s.hot['i:web-5'] = true;
+          sim.render(); await sim.wait(900);
+          await pushRun(s, sim);
+        } }
+    ],
+    buttons: {
+      commit: { label: 'Commit change', caption: 'You commit a change. CI runs the playbook at once; the agents fetch it on their next runs.',
+        why: 'Push delivers when a run starts and reports every server in one place. Pull delivers within one agent interval, each server on its own minute, and the result shows up one agent report at a time.',
+        code: '',
+        run: async function (s, sim) {
+          clearHot(s); s.t += 1;
+          var c = commit(s), added = addUnlisted(s), start = s.t;
+          if (added.length) c.msg += ', add ' + added.join(', ');
+          sim.say(null, 'git commit -am "' + c.msg + '" && git push');
+          sim.render(); await sim.wait(600);
+          s.t += 1;
+          var r = await pushRun(s, sim, true), res = await advance(s, sim, start + EVERY - 1, true);
+          var un = r.unreach.length ? ' (' + r.unreach.join(', ') + ' unreachable)' : '';
+          var lastAt = res.changed.length ? hhmm(res.at[res.changed[res.changed.length - 1]]) : '';
+          var pull = res.changed.length ? 'the agents fetched it one by one until ' + lastAt + '.' : 'no agent could fetch it yet.';
+          var srv = r.changed + ' server' + (r.changed === 1 ? '' : 's'), inv = added.length ? ' (with ' + added.join(', ') + ' added to the inventory)' : '';
+          sim.say(fit([
+            'v' + c.v + inv + ': one push run changed ' + srv + ' at ' + hhmm(start + 1) + un + '; ' + pull,
+            'v' + c.v + inv + ': push changed ' + srv + ' at once' + un + '; pull ' + (res.changed.length ? 'one by one until ' + lastAt + '.' : 'nothing yet.'),
+            'v' + c.v + ': push changed ' + srv + ' at once' + un + '; pull ' + (res.changed.length ? 'one by one until ' + lastAt + '.' : 'nothing yet.')]));
+        } },
+      offline: { label: function (s) { var S = find(s.push, 'web-3'); return S && S.off ? 'web-3 back' : 'web-3 offline'; },
+        caption: 'web-3 goes offline or comes back, in both fleets. Then 30 minutes pass.',
+        why: 'An offline server cannot be reached by a push run and cannot run its own agent. The difference shows when it comes back: the agent catches up by itself, the push side waits for the next run.',
+        code: '',
+        run: async function (s, sim) {
+          clearHot(s); s.t += 1;
+          var goOff = !find(s.push, 'web-3').off;
+          setOff(s, 'web-3', goOff);
+          sim.render(); await sim.wait(700);
+          var res = await advance(s, sim, s.t + EVERY - 1, true), P3 = find(s.push, 'web-3');
+          if (goOff) sim.say('web-3 is offline in both fleets. Its agent misses its run; a push run will report it unreachable.');
+          else sim.say(fit([
+            (res.at['web-3'] != null ? 'web-3 is back. Its pull agent caught up at ' + hhmm(res.at['web-3']) + ' by itself; '
+              : 'web-3 is back. Its pull agent ran and had nothing to fetch; ') +
+            (inSync(s, P3) ? 'the push web-3 had missed nothing.' : 'the push web-3 waits for the next run.')]));
+        } },
+      server: { label: function (s) { return find(s.push, 'web-5') ? 'Remove web-5' : 'New server'; },
+        caption: 'A server joins or leaves both fleets. Then 30 minutes pass.',
+        why: 'A new pull server registers itself and asks for the configuration of its own name. A new push server gets nothing until it is in the inventory and a run includes it, which a commit here also does.',
+        code: '',
+        run: async function (s, sim) {
+          clearHot(s); s.t += 1;
+          if (find(s.push, 'web-5')) {
+            remove(s, 'web-5');
+            sim.say('web-5 is shut down, and taken out of the inventory and the config server node list.', 'puppet node deactivate web-5');
+            sim.render(); await sim.wait(700);
+            await advance(s, sim, s.t + EVERY - 1, true);
+            return;
+          }
+          boot(s, 'web-5');
+          sim.say(null, 'systemctl enable --now puppet');
+          sim.render(); await sim.wait(700);
+          var res = await advance(s, sim, s.t + EVERY - 1, true);
+          sim.say(fit(['web-5 boots. Its pull agent registered and configured itself at ' + hhmm(res.at['web-5']) +
+            '; the push web-5 stays empty until a run includes it.',
+            'web-5 boots. Its pull agent registered and configured itself at ' + hhmm(res.at['web-5']) +
+            '; the push web-5 waits for a run.']));
+        } },
+      hand: { label: 'Hand edit', caption: 'Someone edits a server by hand in both fleets. Then 30 minutes pass.',
+        why: 'A hand edit is drift. The pull agent sets it back on its next run, usually within one interval. On the push side it stays until the next run, and nothing reports it in between.',
+        code: '',
+        run: async function (s, sim) {
+          clearHot(s); s.t += 1;
+          var name = HANDS[s.edits++ % HANDS.length];   // never web-3, the one that can be offline
+          handEdit(s, name);
+          sim.say(null, 'ssh ' + name + ' sudo vi /etc/nginx/nginx.conf');
+          sim.render(); await sim.wait(800);
+          var res = await advance(s, sim, s.t + EVERY - 1, true);
+          sim.say(fit(['Someone edited ' + name + ' by hand in both fleets. The pull agent set it back at ' + hhmm(res.at[name]) +
+            '; the push ' + name + ' keeps the edit.']));
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

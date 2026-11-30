@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform, then Ansible · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.col.on { border-color: var(--accent); box-shadow: var(--ring); }
+.repo { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.fnm { font-family: var(--font-mono); font-size: 14px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+/* the HEAD commit */
+.cmt { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); display: flex; flex-wrap: wrap;
+  align-items: center; align-content: center; column-gap: 10px; padding: 0 10px; overflow: hidden; white-space: nowrap; }
+.cmt .sha { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); flex: none; }
+.cmt .msg { font-size: 17px; line-height: 22px; color: var(--text); flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cmt .tg { flex: none; margin-left: auto; font-size: 13px; font-weight: 700; line-height: 20px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid var(--edge); background: var(--edge); color: var(--surface); }
+.cmt.two .msg { flex-basis: 100%; order: 3; }
+.cmt.hot { border-color: var(--accent); box-shadow: var(--ring); }
+/* a file in the repo: a stripe for its tool, name, tool tag, what it holds */
+.fl { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); overflow: hidden; }
+.fl i, .cs i { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; }
+.fl b { position: absolute; left: 16px; top: 3px; font-family: var(--font-mono); font-size: 16px; font-weight: 400; line-height: 22px;
+  color: var(--edge); white-space: nowrap; }
+.fl em { position: absolute; right: 8px; top: 4px; font-style: normal; font-size: 12px; font-weight: 700; line-height: 16px;
+  padding: 0 7px; border-radius: 999px; border: 2px solid var(--line-strong); background: var(--surface); white-space: nowrap; }
+.fl span { position: absolute; left: 16px; right: 8px; top: 26px; font-size: 14px; line-height: 18px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl.sm b { top: 4px; font-size: 15px; }
+.fl.sm em { top: 6px; }
+.fl.sm span { display: none; }
+.fl.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.fl.use { border-color: var(--info); background: var(--info-bg); }
+i.tf { background: var(--m2); }
+i.an { background: var(--m1); }
+i.ci { background: var(--m3); }
+em.tf { border-color: var(--m2); color: var(--m2-text); }
+em.an { border-color: var(--m1); color: var(--accent-text); }
+em.ci { border-color: var(--m3); color: var(--info); }
+/* the runner */
+.nm { font-size: 24px; font-weight: 700; color: var(--edge); line-height: 32px; white-space: nowrap; overflow: hidden; }
+.nm.sm { font-size: 20px; line-height: 28px; }
+.sub { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.sub.mono { font-family: var(--font-mono); }
+.status { font-size: 16px; font-weight: 700; line-height: 30px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.sm { font-size: 14px; line-height: 26px; }
+.cs { border: 2px solid var(--line); border-radius: 9px; background: var(--surface); display: flex; align-items: center; gap: 10px;
+  padding: 0 8px 0 16px; overflow: hidden; }
+.cs u { flex: none; position: relative; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line-strong);
+  text-decoration: none; font-size: 13px; font-weight: 700; line-height: 16px; text-align: center; color: var(--surface); }
+.cs u.done { border-color: var(--read); background: var(--read); }
+.cs u.run { border-color: var(--info-bg); border-top-color: var(--accent); animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cs b { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono); font-size: 16px; font-weight: 400; line-height: 22px;
+  color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs.wait b { color: var(--muted); }
+.cs.on { border-color: var(--accent); box-shadow: var(--ring); }
+.cs.sm { gap: 8px; }
+.cs.sm b { font-size: 15px; }
+.cs.sm u { width: 20px; height: 20px; font-size: 12px; line-height: 14px; }
+.res { flex: none; font-style: normal; font-family: var(--font-mono); font-size: 14px; line-height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid transparent; white-space: nowrap; }
+.res:empty { display: none; }
+.res.add, .res.ok { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.res.chg { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.res.same { background: var(--skip-bg); color: var(--muted); }
+.inv { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); padding: 6px 12px; overflow: hidden; }
+.inv .il { font-family: var(--font-mono); font-size: 15px; line-height: 24px; color: var(--edge); white-space: nowrap; }
+.inv .il em { font-style: normal; color: var(--muted); }
+.inv.sm .il { font-size: 14px; line-height: 26px; }
+.inv.on { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.inv.none { border-style: dashed; border-color: var(--line-strong); background: transparent; display: flex; align-items: center;
+  justify-content: center; color: var(--muted); font-size: 16px; white-space: nowrap; }
+/* the cloud */
+.rc { border: 2px solid var(--line-strong); border-radius: 12px; background: var(--surface); padding: 8px 12px; display: flex;
+  flex-direction: column; gap: 6px; overflow: hidden; }
+.rc .hd { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+.rc .hd b { font-family: var(--font-mono); font-size: 17px; font-weight: 400; color: var(--edge); margin-right: 6px; }
+.rc .rule { font-family: var(--font-mono); font-size: 14px; line-height: 26px; padding: 0 8px; border-radius: 6px;
+  background: var(--surface-2); color: var(--text); white-space: nowrap; }
+.rc.sm .rule { font-size: 13px; line-height: 24px; padding: 0 6px; }
+.rc .kv { font-family: var(--font-mono); font-size: 17px; line-height: 24px; color: var(--edge); white-space: nowrap; }
+.rc.on { border-color: var(--accent); box-shadow: var(--ring); }
+.srv { border: 3px solid var(--edge); border-radius: 14px; background: var(--surface); }
+.srv.drift { border-color: var(--warn); }
+.srv.on { box-shadow: var(--ring); }
+.pill { font-family: var(--font-mono); font-size: 15px; line-height: 24px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line-strong); background: var(--surface-2); color: var(--text); overflow: hidden; }
+.pill.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.pill.tagp { border-color: var(--info); background: var(--info-bg); color: var(--info); font-size: 14px; }
+.inside { border: 2px dashed var(--line-strong); border-radius: 10px; background: var(--surface-2); }
+.rowl { font-size: 18px; font-weight: 700; line-height: 32px; color: var(--edge); white-space: nowrap; }
+.rowl.mono { font-family: var(--font-mono); font-size: 15px; font-weight: 400; color: var(--muted); }
+.chip { font-family: var(--font-mono); font-size: 16px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--text); white-space: nowrap; overflow: hidden; }
+.chip.ok { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.chip.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.chip.none { border-style: dashed; background: transparent; color: var(--muted); }
+.chip.sm { font-size: 14px; }
+.emptyc { border: 2px dashed var(--line-strong); border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 18px; white-space: nowrap; }
+/* arrows */
+.wire { background: var(--line-strong); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.on { color: var(--accent); }
+.wl { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 20px; text-align: center; white-space: nowrap; }
+.wl.left { text-align: left; }
+.wl.on { color: var(--accent-text); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var SHAS = ['3f9c2ab', 'b7e2a41', 'c9d04e1', 'e15a7f3', '4a8b0d2', '91c6e3f', 'd02f5b8', '7e4a1c9', 'a6d3f20', '58b1e7c',
+    'f3a90d6', '2c7e4b1', '6b0d93e', 'e8f21a7', '0d5c6b4', '97a3e2f'];
+  var IP = '203.0.113.7';
+  // the repo: Terraform files, Ansible files and the pipeline, side by side
+  var FILES = [
+    { f: 'server.tf', t: 'tf', tag: 'Terraform', sub: function (w) { return 'web-1, ' + w.size + ', key pair'; } },
+    { f: 'security.tf', t: 'tf', tag: 'Terraform', sub: function () { return 'SSH from runner, HTTP 80'; } },
+    { f: 'aws_ec2.yml', t: 'an', tag: 'Ansible', sub: function () { return 'servers with Project=web'; } },
+    { f: 'group_vars/', t: 'an', tag: 'Ansible', sub: function () { return 'mysql_port: 3307'; } },
+    { f: 'playbook.yml', t: 'an', tag: 'Ansible', sub: function (w) { return 'MySQL; nginx, body ' + w.body; } },
+    { f: 'deploy.yml', t: 'ci', tag: 'CI', sub: function () { return 'on push to main'; } }
+  ];
+  // the job's steps, the files each one reads, and the label of its arrow to the cloud
+  var STEPS = [
+    { n: 'OIDC login', t: 'ci', use: ['deploy.yml'], wl: 'login' },
+    { n: 'terraform apply', t: 'tf', use: ['server.tf', 'security.tf'], wl: 'API' },
+    { n: 'ansible-inventory', t: 'an', use: ['aws_ec2.yml', 'group_vars/'], wl: 'API' },
+    { n: 'ansible-playbook', t: 'an', use: ['playbook.yml', 'group_vars/'], wl: 'SSH' },
+    { n: 'curl check', t: 'ci', use: ['deploy.yml'], wl: 'HTTP' }
+  ];
+
+  function sha(n) { return n < SHAS.length ? SHAS[n] : ('000000' + ((n * 2654435761) >>> 0).toString(16)).slice(-7); }
+  function blankSteps() { return STEPS.map(function () { return { st: 'wait', res: '', cls: '' }; }); }
+  function fresh() {
+    return {
+      head: { sha: sha(0), msg: 'add server and playbook' }, ncommits: 1, n: 1,
+      want: { size: 't3.small', body: '10m' },
+      cloud: null, inv: false,
+      srv: { mysql: null, nginx: null, body: null, hand: {} },
+      run: { n: 0, status: 'wait', steps: blankSteps() },
+      active: -1, start: false, hot: {}, edits: 0, hands: 0, last: null
+    };
+  }
+
+  /* Runtime captions: the first candidate of at most 120 characters (the caption limit), else the last one. */
+  function fit(list) {
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].length <= 120) return list[i];
+    return list[list.length - 1];
+  }
+  function hasHand(s) { return !!(s.srv.hand.body || s.srv.hand.mysql); }
+
+  /* A commit on main: the desired state in the repo changes, nothing else (yet). */
+  function commit(s, msg, file, change) {
+    Object.keys(change || {}).forEach(function (k) { s.want[k] = change[k]; });
+    s.head = { sha: sha(s.n++), msg: msg };
+    s.ncommits++;
+    s.hot = { head: true };
+    s.hot[file] = true;
+  }
+
+  /* What each step of the job does to the cloud and the server; returns [result text, class]. */
+  var EFFECT = [
+    function () { return ['token, 1 h', 'ok']; },
+    function (s) {
+      if (!s.cloud) { s.cloud = { size: s.want.size }; s.last.tf = 'created'; return ['+3 created', 'add']; }
+      if (s.cloud.size !== s.want.size) { s.cloud.size = s.want.size; s.last.tf = 'resized'; return ['~1 changed', 'chg']; }
+      s.last.tf = 'none'; return ['no changes', 'same'];
+    },
+    function (s) { s.inv = true; return ['1 host', 'same']; },
+    function (s) {
+      var V = s.srv, n = 0, what = [];
+      if (!V.mysql) { n += 3; what.push('install'); }          // package, port 3307, service started
+      else if (V.mysql !== 'running') { n += 1; what.push('mysql'); }
+      if (!V.nginx) { n += 3; }                                 // package, nginx.conf, service started
+      else if (V.body !== s.want.body) { n += 2; what.push('conf'); }   // nginx.conf, then the reload handler
+      V.mysql = 'running'; V.nginx = 'running'; V.body = s.want.body; V.hand = {};
+      s.last.an = n; s.last.what = what;
+      return ['changed=' + n, n ? 'chg' : 'same'];
+    },
+    function () { return ['200 OK', 'ok']; }
+  ];
+
+  function startRun(s) {
+    var R = s.run;
+    R.n++; R.status = 'running'; R.steps = blankSteps();
+    s.last = { n: R.n, tf: 'none', an: 0, what: [], hand: (s.srv.hand.body ? 1 : 0) + (s.srv.hand.mysql ? 1 : 0) };
+  }
+  async function runStep(s, sim, i, w) {
+    var st = s.run.steps[i];
+    s.active = i; s.start = false; st.st = 'run';
+    sim.render(); await sim.wait(w);
+    var r = EFFECT[i](s);
+    st.res = r[0]; st.cls = r[1]; st.st = 'done';
+    sim.render(); await sim.wait(w * 0.5);
+  }
+  function endRun(s) { s.active = -1; s.start = false; s.run.status = 'passed'; }
+
+  /* The whole pipeline, as a push or a re-run starts it. */
+  async function pipeline(s, sim, fast) {
+    var w = fast ? 420 : 700;
+    startRun(s); s.start = true;
+    sim.render(); await sim.wait(w);
+    for (var i = 0; i < STEPS.length; i++) await runStep(s, sim, i, w);
+    endRun(s);
+  }
+
+  /* What the last run did, for the caption. */
+  function result(s, prefix) {
+    var L = s.last, tf = L.tf === 'resized' ? 'terraform resizes web-1 to ' + s.want.size : 'terraform has no changes';
+    var conf = L.what.indexOf('conf') >= 0, my = L.what.indexOf('mysql') >= 0, n = ' (changed=' + L.an + ')';
+    var an = !L.an ? 'Ansible reports all ok (changed=0)' : conf && my ? 'Ansible fixes nginx.conf and starts MySQL' + n :
+      conf ? 'Ansible rewrites nginx.conf and reloads nginx' + n : 'Ansible starts MySQL again' + n;
+    var gone = L.hand === 2 ? ' Both hand edits are gone.' : L.hand ? ' The hand edit is gone.' : '';
+    return fit([prefix + tf + '; ' + an + '.' + gone, prefix + tf + '; ' + an + '.',
+      prefix + tf + '; Ansible changed=' + L.an + '.']);
+  }
+
+  /* Hand edits in a fixed order, so step back replays them the same way. */
+  function handEdit(s) {
+    var V = s.srv, k = s.hands++;
+    var doMysql = V.hand.body && !V.hand.mysql ? true : V.hand.mysql && !V.hand.body ? false : k % 2 === 1;
+    s.hot = {};
+    if (doMysql) {
+      V.mysql = 'stopped'; V.hand.mysql = true;
+      return { what: 'stops MySQL', code: 'ssh ubuntu@web-1 sudo systemctl stop mysql' };
+    }
+    var v = V.body === '100m' ? '64m' : '100m';
+    V.body = v; V.hand.body = true;
+    return { what: 'sets client_max_body_size ' + v, code: 'ssh ubuntu@web-1 sudo vi /etc/nginx/nginx.conf' };
+  }
+
+  /* Commit button: a config change, a server size change, a comment; in turn. */
+  function nextCommit(s) {
+    var k = s.edits++ % 3, w = s.want;
+    if (k === 0) {
+      var b = w.body === '10m' ? '20m' : '10m';
+      commit(s, 'nginx: client_max_body_size ' + b, 'playbook.yml', { body: b });
+      return 'nginx: client_max_body_size ' + b;
+    }
+    if (k === 1) {
+      var z = w.size === 't3.small' ? 't3.medium' : 't3.small';
+      commit(s, 'server: ' + z, 'server.tf', { size: z });
+      return 'server: ' + z;
+    }
+    commit(s, 'playbook: reword a comment', 'playbook.yml');
+    return 'playbook: reword a comment';
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true,
+      titles: [[20, 4, 250], [330, 4, 360], [740, 4, 440]],
+      git: [20, 50, 250, 480], ci: [330, 50, 360, 480], cloud: [740, 50, 440, 480],
+      sg: [756, 64, 276, 122], key: [1044, 64, 120, 122], srv: [756, 198, 408, 318] };
+    return { land: false,
+      titles: [[10, 0, 620], [10, 250, 300], [10, 566, 300]],
+      git: [10, 40, 620, 202], ci: [10, 292, 620, 266], cloud: [10, 608, 620, 252],
+      srv: [22, 620, 360, 228], sg: [394, 620, 224, 150], key: [394, 782, 224, 66] };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+
+  /* An arrow from (x1,y1) to (x2,y2), left to right or top to bottom, with a head at the end. */
+  function wire(sim, key, x1, y1, x2, y2, on, label, lx, ly, lw, left) {
+    var cls = on ? ' on' : '';
+    if (y1 === y2) {
+      sim.place(sim.box(key, 'wire' + cls), x1, y1 - 1.5, x2 - x1 - 12, 3);
+      sim.place(sim.box(key + '-h', 'ah r' + cls), x2 - 13, y1 - 8);
+    } else {
+      sim.place(sim.box(key, 'wire' + cls), x1 - 1.5, y1, 3, y2 - y1 - 12);
+      sim.place(sim.box(key + '-h', 'ah d' + cls), x1 - 8, y2 - 13);
+    }
+    if (label) sim.place(sim.box(key + '-l', 'wl' + (left ? ' left' : '') + cls), lx, ly, lw, 20).textContent = label;
+  }
+
+  function useOf(s) { return s.active >= 0 ? STEPS[s.active].use : []; }
+
+  function drawGit(sim, s, G) {
+    var R = G.git, x = R[0], y = R[1], w = R[2], use = useOf(s);
+    sim.place(sim.box('git', 'col'), x, y, w, R[3]);
+    sim.place(sim.box('repo', 'repo'), x + 14, y + 10, w - 28, 20).textContent =
+      'web-infra, ' + s.ncommits + ' commit' + (s.ncommits > 1 ? 's' : '');
+    var cm = sim.box('cmt', 'cmt' + (G.land ? ' two' : '') + (s.hot.head ? ' hot' : ''));
+    if (G.land) sim.place(cm, x + 12, y + 36, w - 24, 56); else sim.place(cm, x + 12, y + 34, w - 24, 40);
+    html(cm, '<span class="sha">' + s.head.sha + '</span><span class="msg">' + s.head.msg + '</span><span class="tg">main</span>');
+    if (G.land) sim.place(sim.box('files', 'fnm'), x + 14, y + 102, w - 28, 18).textContent = 'files at HEAD';
+    FILES.forEach(function (F, i) {
+      var cls = 'fl' + (G.land ? '' : ' sm') + (use.indexOf(F.f) >= 0 ? ' use' : s.hot[F.f] ? ' hot' : '');
+      var el = sim.box('f' + i, cls);
+      if (G.land) sim.place(el, x + 12, y + 124 + i * 58, w - 24, 50);
+      else sim.place(el, x + 12 + (i % 2) * 302, y + 84 + Math.floor(i / 2) * 38, 292, 34);
+      html(el, '<i class="' + F.t + '"></i><b>' + F.f + '</b><em class="' + F.t + '">' + F.tag + '</em><span>' + F.sub(s.want) + '</span>');
+    });
+  }
+
+  /* The CI runner: the job, its steps with their results, and the inventory it found. Returns the steps' y centres. */
+  function drawCI(sim, s, G) {
+    var R = G.ci, x = R[0], y = R[1], w = R[2], h = R[3], run = s.run, busy = run.status === 'running';
+    sim.place(sim.box('ci', 'col' + (busy ? ' on' : '')), x, y, w, h);
+    var st = run.status === 'running' ? ['busy', 'running #' + run.n] : run.status === 'passed' ? ['read', '#' + run.n + ' passed'] : ['', 'waiting for a push'];
+    sim.place(sim.box('job', 'nm' + (G.land ? '' : ' sm')), x + 14, y + (G.land ? 10 : 8), 110, 32).textContent = 'deploy';
+    sim.place(sim.box('job-st', 'status' + (G.land ? '' : ' sm') + ' ' + st[0]), x + w - (G.land ? 164 : 174), y + (G.land ? 11 : 9),
+      G.land ? 150 : 160, G.land ? 34 : 30).textContent = st[1];
+    sim.place(sim.box('job-ip', 'sub mono'), G.land ? x + 14 : x + 104, G.land ? y + 50 : y + 14, 240, 20).textContent = 'runner IP ' + IP;
+    var sx = x + 12, sy = y + (G.land ? 80 : 48), sw = G.land ? w - 24 : 316, sh = G.land ? 46 : 36, sp = G.land ? 54 : 42, cy = [];
+    STEPS.forEach(function (S, i) {
+      var r = run.steps[i], on = s.active === i;
+      var el = sim.place(sim.box('cs' + i, 'cs ' + r.st + (G.land ? '' : ' sm') + (on ? ' on' : '')), sx, sy + i * sp, sw, sh);
+      html(el, '<i class="' + S.t + '"></i><u class="' + r.st + '">' + (r.st === 'done' ? '✓' : '') + '</u><b>' + S.n +
+        '</b><em class="res ' + r.cls + '">' + r.res + '</em>');
+      cy.push(sy + i * sp + sh / 2);
+    });
+    var ix = G.land ? sx : x + 340, iy = G.land ? y + 356 : sy, iw = G.land ? sw : 268, ih = G.land ? 112 : 204;
+    if (s.inv) {
+      html(sim.place(sim.box('inv', 'inv' + (G.land ? '' : ' sm') + (s.active === 2 ? ' on' : '')), ix, iy, iw, ih),
+        '<div class="fnm">inventory from the cloud API</div>' +
+        '<div class="il">@tag_Env_production: web-1</div><div class="il">@tag_Project_web: web-1</div>' +
+        '<div class="il">mysql_port: 3307 <em>(group)</em></div>');
+    } else {
+      html(sim.place(sim.box('inv', 'inv none'), ix, iy, iw, ih), 'no inventory yet');
+    }
+    return cy;
+  }
+
+  function drawCloud(sim, s, G) {
+    var R = G.cloud, act = s.active;
+    sim.place(sim.box('cloud', 'col'), R[0], R[1], R[2], R[3]);
+    if (!s.cloud) {
+      sim.place(sim.box('nothing', 'emptyc'), R[0] + 16, R[1] + 16, R[2] - 32, R[3] - 32).textContent = 'nothing created yet';
+      return;
+    }
+    var sg = G.sg, k = G.key, tfOn = act === 1;
+    html(sim.place(sim.box('sg', 'rc' + (G.land ? '' : ' sm') + (tfOn ? ' on' : '')), sg[0], sg[1], sg[2], sg[3]),
+      '<div class="hd"><b>web-sg</b>security group</div>' + (G.land ? '<div class="rule">SSH 22 from ' + IP + '/32</div>' +
+      '<div class="rule">HTTP 80 from anywhere</div>' : '<div class="rule">SSH 22: ' + IP + '/32</div><div class="rule">HTTP 80: anywhere</div>'));
+    html(sim.place(sim.box('key', 'rc' + (tfOn ? ' on' : '')), k[0], k[1], k[2], k[3]),
+      '<div class="hd">key pair</div><div class="kv">web-key</div>');
+    drawServer(sim, s, G);
+  }
+
+  /* web-1: its type, its tags, and what runs inside it. */
+  function drawServer(sim, s, G) {
+    var R = G.srv, x = R[0], y = R[1], w = R[2], h = R[3], V = s.srv, W = s.want, hand = hasHand(s), act = s.active;
+    var sm = !G.land, on = act === 1 || act === 3 || act === 4;
+    sim.place(sim.box('srv', 'srv' + (hand ? ' drift' : '') + (on ? ' on' : '')), x, y, w, h);
+    sim.place(sim.box('srv-nm', 'nm' + (sm ? ' sm' : '')), x + 14, y + 8, 80, 32).textContent = 'web-1';
+    sim.place(sim.box('srv-st', 'status sm ' + (hand ? 'warn' : 'read')), x + w - (sm ? 140 : 150), y + 10, sm ? 128 : 136, 30)
+      .textContent = hand ? 'edited by hand' : 'running';
+    sim.place(sim.box('srv-size', 'pill' + (s.cloud.size !== W.size ? ' warn' : '')), x + w - (sm ? 236 : 256), y + 12, sm ? 88 : 96, 28)
+      .textContent = s.cloud.size;
+    sim.place(sim.box('tag0', 'pill tagp'), x + 14, y + (sm ? 46 : 50), sm ? 150 : 160, 28).textContent = 'Env=production';
+    sim.place(sim.box('tag1', 'pill tagp'), x + (sm ? 172 : 184), y + (sm ? 46 : 50), sm ? 120 : 130, 28).textContent = 'Project=web';
+    var px = x + 12, py = y + (sm ? 84 : 92), pw = w - 24, ph = h - (sm ? 96 : 104);
+    sim.place(sim.box('inside', 'inside'), px, py, pw, ph);
+    sim.place(sim.box('inside-t', 'fnm'), px + 12, py + 6, pw - 24, 18).textContent = 'inside web-1';
+    var rp = sm ? 36 : 54, ry = py + (sm ? 28 : 36), rh = sm ? 30 : 36, lw = sm ? 72 : 96;
+    var c1 = px + 12 + lw, c1w = sm ? 72 : 96, c2 = c1 + c1w + 10, c2w = pw - 24 - lw - c1w - 10;
+    [['MySQL', V.mysql, ':3307', V.hand.mysql], ['nginx', V.nginx, ':80', false]].forEach(function (S, i) {
+      var yy = ry + i * rp;
+      sim.place(sim.box('rl' + i, 'rowl'), px + 12, yy + (rh - 32) / 2, lw, 32).textContent = S[0];
+      if (!S[1]) {
+        sim.place(sim.box('rc' + i, 'chip none' + (sm ? ' sm' : '')), c1, yy, c1w + 10 + c2w, rh).textContent = 'not installed';
+        return;
+      }
+      sim.place(sim.box('rp' + i, 'chip' + (sm ? ' sm' : '')), c1, yy, c1w, rh).textContent = S[2];
+      sim.place(sim.box('rs' + i, 'chip' + (sm ? ' sm' : '') + (S[1] === 'running' ? ' ok' : ' warn')), c2, yy, c2w, rh)
+        .textContent = S[1] === 'running' ? 'running' : 'stopped by hand';
+    });
+    var yy = ry + 2 * rp;
+    sim.place(sim.box('rl2', 'rowl mono'), px + 12, yy + (rh - 32) / 2, lw, 32).textContent = sm ? 'conf' : 'nginx.conf';
+    var cv = sim.box('rconf', 'chip' + (sm ? ' sm' : '') + (!V.body ? ' none' : V.body !== W.body ? ' warn' : ''));
+    sim.place(cv, c1, yy, c1w + 10 + c2w, rh).textContent = V.body ? 'client_max_body_size ' + V.body : 'not written';
+  }
+
+  Sim.create({
+    id: 'terransible',
+    size: [1200, 540],
+    portrait: [640, 872],
+    autoDelay: 3000,
+    recap: {
+      remember: 'In a push pipeline one commit runs both tools in order: Terraform creates the server, Ansible finds it through the cloud API and configures it over SSH; between runs nothing watches the server.',
+      mistake: 'Fixing the server by hand and expecting the pipeline to notice. Nothing compares the server with the repo until the next run, which then quietly reverts the fix. Commit the change instead.',
+      simplified: 'One server, two services; run numbers, the IP and the change counts are illustrative. Hosted runners usually get a new IP on every run, so the SSH rule would change each time; here it stays. The real job also waits for SSH and cloud-init, and the Terraform state is left out.',
+      lecture: 'Lecture 10'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      [['Git', 'one repo'], ['CI runner', 'pushes changes'], ['Cloud', 'what runs']].forEach(function (t, i) {
+        var T = G.titles[i];
+        html(sim.place(sim.box('t' + i, 'ctitle'), T[0] + 4, T[1], T[2] - 4, 40), t[0] + '<span>' + t[1] + '</span>');
+      });
+      drawGit(sim, s, G);
+      var cy = drawCI(sim, s, G);
+      drawCloud(sim, s, G);
+      var g = G.git, c = G.ci, k = G.cloud;
+      if (G.land) {
+        var wy = g[1] + 36 + 28;
+        wire(sim, 'w-start', g[0] + g[2] + 4, wy, c[0] - 4, wy, s.start, 'starts', g[0] + g[2], wy - 26, c[0] - g[0] - g[2]);
+        STEPS.forEach(function (S, i) {
+          wire(sim, 'w' + i, c[0] + c[2] + 4, cy[i], k[0] - 4, cy[i], s.active === i, S.wl, c[0] + c[2], cy[i] - 25, k[0] - c[0] - c[2]);
+        });
+      } else {
+        wire(sim, 'w-start', 470, g[1] + g[3] + 4, 470, c[1] - 4, s.start, 'starts', 482, g[1] + g[3] + 14, 120, true);
+        var lab = s.active >= 0 ? STEPS[s.active].wl : 'API, SSH, HTTP';
+        wire(sim, 'w0', 470, c[1] + c[3] + 4, 470, k[1] - 4, s.active >= 0, lab, 482, c[1] + c[3] + 14, 140, true);
+      }
+    },
+
+    intro: { caption: 'One repo, web-infra, holds the Terraform files and the Ansible playbook. A push to main starts the pipeline.',
+      why: 'This is the push model: a CI runner runs the tools and pushes the changes to the cloud and into the server. Nothing runs on the server to pull changes, so the server changes only when the pipeline runs.',
+      code: 'on: { push: { branches: [main] } }' },
+    steps: [
+      { caption: 'The push starts run #1. Its first step logs in to the cloud through OIDC: short-lived credentials, no stored keys.',
+        why: 'The cloud trusts tokens that GitHub signs for this repo and branch, and trades one for credentials that expire within about an hour. No access key sits in the repo or in CI secrets, so there is nothing long-lived to leak or rotate.',
+        code: 'role-to-assume: arn:aws:iam::111122223333:role/web-deploy',
+        run: async function (s, sim) {
+          startRun(s); s.start = true;
+          sim.render(); await sim.wait(700);
+          await runStep(s, sim, 0, 700);
+          s.active = -1;
+        } },
+      { caption: 'terraform apply creates the security group, the key pair and web-1, tagged Env=production and Project=web.',
+        why: 'The security group lets SSH in only from the runner\'s own IP, and HTTP from anywhere. Terraform makes the machine and its network; what runs inside is left to Ansible. The tags are there for the next step.',
+        code: 'terraform apply -var ssh_cidr=203.0.113.7/32',
+        run: async function (s, sim) { s.hot = {}; await runStep(s, sim, 1, 900); s.active = -1; } },
+      { caption: 'Ansible asks the cloud for running servers tagged Project=web. Tags become groups; group vars set MySQL to 3307.',
+        why: 'A dynamic inventory: no hand-kept host list. Whatever Terraform created and tagged is found at run time, with its current IP. web-1 lands in group tag_Env_production, so group_vars/tag_Env_production.yml applies to it.',
+        code: 'ansible-inventory -i aws_ec2.yml --graph',
+        run: async function (s, sim) { await runStep(s, sim, 2, 900); s.active = -1; } },
+      { caption: 'ansible-playbook connects over SSH and installs MySQL on 3307 and nginx. A curl check confirms nginx answers.',
+        why: 'Ansible is agentless: it needs SSH and the key Terraform made, which is why the runner\'s IP may connect. A green playbook does not prove the site works, so the last step asks nginx over HTTP, as a user would.',
+        code: 'ansible-playbook -i aws_ec2.yml playbook.yml',
+        run: async function (s, sim) {
+          await runStep(s, sim, 3, 900);
+          await runStep(s, sim, 4, 700);
+          endRun(s);
+        } },
+      { caption: 'You push a commit that only fixes a comment. Run #2: terraform has no changes, Ansible reports all ok.',
+        why: 'Both tools compare the code with what exists and change only the difference. So running the whole pipeline on every commit is safe: a run without real changes touches nothing, and only real differences change anything.',
+        code: 'git commit -am "playbook: fix a comment" && git push',
+        run: async function (s, sim) {
+          commit(s, 'playbook: fix a comment', 'playbook.yml');
+          sim.render(); await sim.wait(900);
+          await pipeline(s, sim);
+        } },
+      { caption: 'Someone sets client_max_body_size 100m in nginx.conf on web-1 by hand. The pipeline is idle: nothing notices.',
+        why: 'In the push model nothing runs between pipeline runs, so nothing compares the server with the repo. The last run still shows passed; the hand edit stays, unrecorded, until the pipeline runs again.',
+        code: 'ssh ubuntu@web-1 sudo vi /etc/nginx/nginx.conf',
+        run: function (s) { handEdit(s); } },
+      { caption: 'Someone re-runs the pipeline. terraform has no changes; Ansible rewrites nginx.conf and reloads nginx: changed=2.',
+        why: 'Correction comes only when the pipeline runs: on a commit, a re-run or a schedule. An agent that pulls on the server would set it back within minutes, but it runs all the time. If 100m is needed, commit it. Now try the buttons.',
+        code: 'gh workflow run deploy.yml',
+        buttons: ['commit', 'hand', 'rerun'],
+        run: function (s, sim) { s.hot = {}; return pipeline(s, sim); } }
+    ],
+    buttons: {
+      commit: { label: 'Commit', caption: 'You push a commit to main, and it starts a run.',
+        why: 'Each commit runs the whole pipeline, and each tool changes only what differs from the code: a size change touches only the server, a config change only nginx, a comment nothing. A run also undoes any hand edit.',
+        code: '',
+        run: async function (s, sim) {
+          var msg = nextCommit(s);
+          sim.say(null, 'git commit -am "' + msg + '" && git push');
+          sim.render(); await sim.wait(700);
+          await pipeline(s, sim, true);
+          sim.say(result(s, 'Run #' + s.run.n + ': '));
+        } },
+      hand: { label: 'Hand edit', caption: 'Someone changes web-1 by hand.',
+        why: 'Nothing runs between pipeline runs, so nothing notices the change: CI still shows the last run as passed. It stays until the next commit or re-run puts the server back to what the repo says.',
+        code: '',
+        run: function (s, sim) {
+          var e = handEdit(s);
+          sim.say(fit(['Someone ' + e.what + ' on web-1 by hand. The pipeline is idle: nothing notices.',
+            'Someone changes web-1 by hand. The pipeline is idle: nothing notices.']), e.code);
+        } },
+      rerun: { label: 'Re-run', caption: 'Someone re-runs the pipeline on the same commit.',
+        why: 'A re-run applies the same code again. Without hand edits it changes nothing; with them, it sets the server back. A scheduled run works the same way and shortens how long a hand edit can survive.',
+        code: 'gh workflow run deploy.yml',
+        run: async function (s, sim) {
+          s.hot = {};
+          await pipeline(s, sim, true);
+          sim.say(result(s, 'Re-run #' + s.run.n + ': '));
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

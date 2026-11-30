@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changing another team's infrastructure · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 26px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 36px; overflow: hidden; }
+.ctitle span { font-size: 17px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.lane { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.lane.on { border-color: var(--accent); box-shadow: var(--ring); }
+.lane.auto { background: var(--surface-2); }
+.lname { font-size: 19px; font-weight: 700; color: var(--edge); line-height: 26px; white-space: nowrap; overflow: hidden; }
+.lname { z-index: 1; }
+.lname u { text-decoration: none; background: var(--surface); padding-right: 6px; }
+.lname.auto u { background: var(--surface-2); }
+.lname span { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.chip { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); display: flex;
+  flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 5px; overflow: hidden; }
+.chip i { font-style: normal; font-family: var(--font-mono); font-size: 13px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.chip b { font-weight: 400; font-size: 15px; line-height: 18px; color: var(--text); }
+.chip.sm b { font-size: 14px; line-height: 17px; letter-spacing: -0.2px; }
+.chip.warn { border-color: var(--warn); background: var(--warn-bg); }
+.chip.warn b { color: var(--warn); }
+.chip.bad { border-color: var(--bad); background: var(--bad-bg); }
+.chip.bad b { color: var(--bad); font-weight: 700; }
+.chip.read { border-color: var(--read); background: var(--read-bg); }
+.chip.read b { color: var(--read); font-weight: 700; }
+.chip.last { box-shadow: var(--ring); }
+.hint { font-size: 16px; line-height: 28px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden;
+  background: var(--surface); border: 2px dashed var(--line-strong); border-radius: 999px; z-index: 2; }
+.wire { background: var(--line-strong); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.on { color: var(--accent); }
+.status { font-size: 16px; font-weight: 700; line-height: 28px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.status.done { border-color: var(--edge); background: var(--edge); color: #ffffff; }
+.status.hot { box-shadow: var(--ring); }
+.status.sm { font-size: 14px; line-height: 24px; }
+.hist { border: 2px solid var(--line); border-left-width: 6px; border-radius: 8px; background: var(--surface); padding: 0 12px;
+  display: flex; flex-direction: column; justify-content: center; overflow: hidden; white-space: nowrap; }
+.hist b { font-size: 16px; line-height: 21px; color: var(--edge); overflow: hidden; text-overflow: ellipsis; }
+.hist span { font-size: 15px; line-height: 20px; color: var(--muted); }
+.hist.warn { border-left-color: var(--warn); }
+.hist.warn span { color: var(--warn); font-weight: 700; }
+.hist.read { border-left-color: var(--read); }
+.hist.read span { color: var(--read); font-weight: 700; }
+.hist.hot { box-shadow: var(--ring); }
+.hist.empty { border: 2px dashed var(--line-strong); background: transparent; }
+.sub { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub.c { text-align: center; }
+.sub.it { font-style: italic; color: var(--text); font-size: 16px; }
+.panel { background: var(--surface); border: 3px solid var(--edge); border-radius: 14px; }
+.fn { font-family: var(--font-mono); font-size: 15px; line-height: 24px; color: var(--edge); white-space: nowrap; overflow: hidden;
+  padding: 0 6px; border-radius: 6px; border: 2px solid transparent; }
+.fn.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.ftag { font-size: 14px; line-height: 24px; color: var(--muted); white-space: nowrap; text-align: right; }
+.ftag.m4 { color: var(--accent-text); font-weight: 700; }
+.card { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface-2); }
+.card.none { border-style: dashed; background: transparent; }
+.card.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.num { font-family: var(--font-mono); font-size: 17px; font-weight: 700; line-height: 28px; color: var(--edge); white-space: nowrap; }
+.ti { font-size: 17px; font-weight: 700; line-height: 28px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpath { font-family: var(--font-mono); font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.dl { font-family: var(--font-mono); font-size: 14px; line-height: 28px; white-space: nowrap; overflow: hidden; padding: 0 8px;
+  border: 2px solid var(--read); border-radius: 6px; background: var(--read-bg); color: var(--read); }
+.dl.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.ck { font-size: 16px; line-height: 28px; color: var(--text); white-space: nowrap; overflow: hidden; }
+.ck.mono { font-family: var(--font-mono); font-size: 14px; }
+.fw { font-size: 18px; font-weight: 700; color: var(--edge); line-height: 24px; white-space: nowrap; overflow: hidden; }
+.fw span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.rule { font-family: var(--font-mono); font-size: 15px; line-height: 24px; white-space: nowrap; overflow: hidden; padding: 0 8px;
+  border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.rule.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.rule.hot { border-color: var(--read); background: var(--read-bg); color: var(--read); box-shadow: var(--ring); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var LANES = [
+    { id: 'db', name: 'Database team', role: 'needs the change, does the work' },
+    { id: 'ci', name: 'Checks', role: 'the network team\'s pipeline, automatic' },
+    { id: 'net', name: 'Network team', role: 'owns network-infra, merges to main' }
+  ];
+  var LANE_IX = { db: 0, ci: 1, net: 2 };
+  var BAD_PORTS = ['5000-6000', '22', '3306'];
+  var YAML = 'firewall/db-ports.yaml', TF = 'firewall/rules.tf';
+
+  function fresh() {
+    return { flow: null, pr: null, ticket: null, rules: [{ port: '5432', from: 'replica-1' }], history: [], iface: false,
+      replica: 2, ticketN: 411, prN: 6, tickets: 0, bads: 0, fid: 0, hot: {} };
+  }
+  function portOk(p) { return /^543[2-9]$/.test(p); }
+  function openPr(s) { return s.pr && s.pr.status !== 'merged' ? s.pr : null; }
+
+  /* The timeline: each chip is one move by one lane; time is in days (ticket) or minutes (pull request). */
+  function newFlow(s, kind, title, sub) {
+    s.fid++;
+    s.flow = { id: s.fid, kind: kind, title: title, sub: sub, chips: [], time: 0 };
+  }
+  function addChip(s, lane, time, text, cls) {
+    s.flow.chips.push({ lane: lane, time: time, text: text, cls: cls || '' });
+    s.flow.time = time;
+  }
+  function timeText(flow, t) {
+    if (flow.kind === 'ticket') return 'day ' + t;
+    return t < 60 ? t + ' min' : Math.round(t / 60) + ' h';
+  }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function elapsed(flow) { return flow.kind === 'ticket' ? plural(flow.time, 'day') : timeText(flow, flow.time); }
+  /* A hand-off is work passing between the two teams; the checks lane does not count. */
+  function handoffs(flow) {
+    var n = 0, prev = null;
+    flow.chips.forEach(function (c) {
+      if (c.lane === 'ci') return;
+      if (prev && prev !== c.lane) n++;
+      prev = c.lane;
+    });
+    return n;
+  }
+  function record(s, label) {
+    var f = s.flow, h = handoffs(f);
+    s.history.push({ t: label, d: elapsed(f) + ', ' + plural(h, 'hand-off'), cls: f.kind === 'ticket' ? 'warn' : 'read' });
+    s.hot.hist = s.history.length - 1;
+  }
+
+  /* A ticket: text goes back and forth between the teams; the change itself is made out of sight. */
+  function ticketMoves(wrong) {
+    var m = [
+      ['db', 'ticket: open a port', ''],
+      ['net', 'which port? from where?', 'warn'],
+      ['db', 'answers: port 5432', '']
+    ];
+    if (wrong) m.push(['net', 'opens 5433 by mistake', '', 'wrong'], ['db', 'still blocked', 'bad'], ['net', 'fixed: 5432 open', 'read', 'fix']);
+    else m.push(['net', 'done: 5432 open', 'read', 'fix']);
+    return m;
+  }
+  function startTicket(s) {
+    var name = 'replica-' + s.replica++, n = ++s.ticketN;
+    s.tickets++;
+    newFlow(s, 'ticket', 'Ticket #' + n, 'port for ' + name);
+    s.pr = null;
+    s.ticket = { n: n, name: name, wrong: s.tickets % 2 === 1, status: 'new', rule: -1 };
+  }
+  async function playTicket(s, sim, from, to, fast) {
+    var T = s.ticket, moves = ticketMoves(T.wrong).slice(from, to);
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i], day = s.flow.chips.length + 1;
+      s.hot = {};
+      addChip(s, m[0], day, m[1], m[2]);
+      if (m[3] === 'wrong') { s.rules.push({ port: '5433', from: T.name, cls: 'bad' }); T.rule = s.rules.length - 1; s.hot['rule' + T.rule] = true; }
+      if (m[3] === 'fix') {
+        if (T.rule < 0) { s.rules.push({ port: '5432', from: T.name }); T.rule = s.rules.length - 1; }
+        s.rules[T.rule] = { port: '5432', from: T.name };
+        s.hot['rule' + T.rule] = true;
+        T.status = 'closed';
+      } else T.status = m[0] === 'db' ? 'net' : 'db';
+      sim.render(); await sim.wait(fast ? 450 : 800);
+    }
+    if (T.status === 'closed') record(s, T.name + ' by ticket');
+  }
+
+  /* A pull request: the requester changes the owners' repository on a branch; the owners' checks run on it. */
+  function startPr(s, port) {
+    var name = 'replica-' + s.replica++, n = ++s.prN;
+    newFlow(s, 'pr', 'Pull request #' + n, 'port for ' + name);
+    s.ticket = null; s.hot = {};
+    s.pr = { n: n, name: name, file: s.iface ? YAML : TF, port: port, status: 'open', syntax: '', policy: '' };
+    addChip(s, 'db', 0, s.iface ? 'PR #' + n + ': one yaml line' : 'opens PR #' + n);
+  }
+  function diffLine(pr) {
+    return pr.file === YAML ? '+ { port: ' + pr.port + ', from: ' + pr.name + ' }' : '+ allow ' + pr.port + ' from ' + pr.name;
+  }
+  async function checks(s, sim, fast) {
+    var P = s.pr, w = fast ? 420 : 700;
+    P.status = 'run'; P.syntax = 'run'; P.policy = '';
+    sim.render(); await sim.wait(w);
+    P.syntax = 'pass'; P.policy = 'run';
+    sim.render(); await sim.wait(w);
+    var ok = portOk(P.port);
+    P.policy = ok ? 'pass' : 'fail'; P.status = ok ? 'green' : 'red';
+    addChip(s, 'ci', s.flow.time + 2, ok ? 'all checks green' : 'syntax ok, policy fails', ok ? 'read' : 'bad');
+    return ok;
+  }
+  function push(s, port, text, minutes) {
+    s.hot = {};
+    s.pr.port = port;
+    addChip(s, 'db', s.flow.time + minutes, text);
+  }
+  async function merge(s, sim, at, quick, label, fast) {
+    var P = s.pr;
+    s.hot = {};
+    addChip(s, 'net', at, quick ? 'quick look, merges' : 'reviews, merges');
+    P.status = 'merged';
+    sim.render(); await sim.wait(fast ? 500 : 900);
+    addChip(s, 'ci', at + 2, 'deploys from main', 'read');
+    s.rules.push({ port: P.port, from: P.name });
+    s.hot['rule' + (s.rules.length - 1)] = true;
+    record(s, label);
+  }
+
+  /* Runtime captions: the first candidate of at most 120 characters. */
+  function fit(list) {
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].length <= 120) return list[i];
+    return list[list.length - 1];
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true, head: [20, 4, 730], lx: 20, ly: 50, lw: 730, lh: 118, lgap: 8,
+      cx0: 34, cw: 96, cp: 118, cy: 40, ch: 66, nameY: 8, hist: [20, 440, 730, 22, 64],
+      ptitle: [780, 4, 400], panel: [780, 50, 400, 480] };
+    return { land: false, head: [10, 0, 620], lx: 10, ly: 40, lw: 620, lh: 94, lgap: 6,
+      cx0: 18, cw: 92, cp: 104, cy: 30, ch: 58, nameY: 3, hist: [10, 342, 620, 0, 52],
+      ptitle: [10, 400, 620], panel: [10, 438, 620, 270] };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hline(sim, key, x1, x2, y, on) { sim.place(sim.box(key, 'wire' + (on ? ' on' : '')), Math.min(x1, x2), y - 1.5, Math.abs(x2 - x1), 3); }
+  function vline(sim, key, x, y1, y2, on) { sim.place(sim.box(key, 'wire' + (on ? ' on' : '')), x - 1.5, Math.min(y1, y2) - 1.5, 3, Math.abs(y2 - y1) + 3); }
+
+  function drawTimeline(sim, s, G) {
+    var F = s.flow, chips = F ? F.chips : [], last = chips.length ? chips[chips.length - 1] : null;
+    var hd = G.head, title = F ? F.title : 'A small change', sub = F ? F.sub : 'port 5432 for replica-2';
+    html(sim.place(sim.box('h-t', 'ctitle'), hd[0] + 4, hd[1], hd[2] - 300, 40), esc(title) + '<span>' + esc(sub) + '</span>');
+    if (F) {
+      var tk = F.kind === 'ticket';
+      sim.place(sim.box('h-time', 'status ' + (tk ? 'warn' : 'read')), hd[0] + hd[2] - 290, hd[1] + 6, 130, 30).textContent =
+        'time: ' + timeText(F, F.time);
+      sim.place(sim.box('h-hand', 'status ' + (handoffs(F) > 1 ? 'warn' : '')), hd[0] + hd[2] - 150, hd[1] + 6, 150, 30).textContent =
+        plural(handoffs(F), 'hand-off');
+    }
+    var laneY = function (i) { return G.ly + i * (G.lh + G.lgap); };
+    LANES.forEach(function (L, i) {
+      var y = laneY(i), on = last && last.lane === L.id;
+      sim.place(sim.box('lane-' + L.id, 'lane' + (L.id === 'ci' ? ' auto' : '') + (on ? ' on' : '')), G.lx, y, G.lw, G.lh);
+      html(sim.place(sim.box('ln-' + L.id, 'lname' + (L.id === 'ci' ? ' auto' : '')), G.lx + 14, y + G.nameY, G.lw - 28, 26),
+        '<u>' + esc(L.name) + '<span>' + esc(L.role) + '</span></u>');
+    });
+    var hintW = G.land ? 380 : 330, hintY = function (i) { return laneY(i) + G.cy + G.ch / 2 - 16; };
+    if (!F) sim.place(sim.box('hint-db', 'hint'), G.lx + (G.lw - hintW) / 2, hintY(0), hintW, 32).textContent = 'needs port 5432 open for replica-2';
+    if (F && F.kind === 'ticket') sim.place(sim.box('hint-ci', 'hint'), G.lx + (G.lw - hintW) / 2, hintY(1), hintW, 32).textContent =
+      'no checks: only people read a ticket';
+    var first = Math.max(0, chips.length - 6), shown = chips.slice(first);
+    shown.forEach(function (c, j) {
+      var k = first + j, x = G.cx0 + j * G.cp, y = laneY(LANE_IX[c.lane]) + G.cy, isLast = k === chips.length - 1;
+      html(sim.place(sim.box('c-' + F.id + '-' + k, 'chip' + (G.land ? '' : ' sm') + (c.cls ? ' ' + c.cls : '') + (isLast ? ' last' : '')), x, y, G.cw, G.ch),
+        '<i>' + esc(timeText(F, c.time)) + '</i><b>' + esc(c.text) + '</b>');
+      if (j === 0) return;
+      var p = shown[j - 1], py = laneY(LANE_IX[p.lane]) + G.cy + G.ch / 2, ny = y + G.ch / 2;
+      var xr = x - G.cp + G.cw, gx = xr + Math.min(7, (G.cp - G.cw) / 2 - 2), key = 'w-' + F.id + '-' + k;
+      hline(sim, key + 'a', xr, gx, py, isLast);
+      if (py !== ny) vline(sim, key + 'b', gx, py, ny, isLast);
+      if (x - 12 > gx) hline(sim, key + 'c', gx, x - 12, ny, isLast);
+      sim.place(sim.box(key + 'h', 'ah r' + (isLast ? ' on' : '')), x - 13, ny - 8);
+    });
+
+    var H = G.hist, cardW = (H[2] - 24) / 3, cy = H[1] + H[3];
+    if (H[3]) sim.place(sim.box('hist-l', 'sub'), H[0] + 4, H[1], 300, 20).textContent = 'Results so far';
+    var hs = s.history.slice(-3), off = s.history.length - hs.length;
+    if (!hs.length) sim.place(sim.box('hist-none', 'hist empty'), H[0], cy, cardW, H[4]).innerHTML = '<span>no change delivered yet</span>';
+    hs.forEach(function (r, j) {
+      var k = off + j;
+      html(sim.place(sim.box('hist-' + k, 'hist ' + r.cls + (s.hot.hist === k ? ' hot' : '')), H[0] + j * (cardW + 12), cy, cardW, H[4]),
+        '<b>' + esc(r.t) + '</b><span>' + esc(r.d) + '</span>');
+    });
+  }
+
+  function drawPanel(sim, s, G) {
+    var T = G.ptitle, R = G.panel, x = R[0], y = R[1], w = R[2], side = !G.land;
+    html(sim.place(sim.box('p-t', 'ctitle'), T[0] + 4, T[1], T[2] - 4, 40), 'network-infra<span>' + (side ? 'only the network team merges to main' : 'the network team\'s repo') + '</span>');
+    sim.place(sim.box('panel', 'panel'), x, y, w, R[3]);
+    if (!side) {
+      sim.place(sim.box('p-main', 'status done'), x + 14, y + 12, 70, 30).textContent = 'main';
+      sim.place(sim.box('p-main-s', 'sub'), x + 96, y + 17, w - 110, 20).textContent = 'protected: only the network team merges';
+    }
+    var top = side ? 8 : 50, pitch = side ? 24 : 26;
+    var files = [[TF, 'internals', '']];
+    if (s.iface) files.push([YAML, 'for other teams', 'm4']);
+    files.push(['ci/checks.yml', 'the owners\' checks', '']);
+    files.forEach(function (f, i) {
+      var fy = y + top + i * pitch;
+      sim.place(sim.box('f-' + f[0], 'fn' + (f[0] === YAML && s.hot.yaml ? ' hot' : '')), x + 8, fy, 250, 26).textContent = f[0];
+      sim.place(sim.box('ft-' + f[0], 'ftag ' + f[2]), x + w - 150, fy + 1, 136, 24).textContent = f[1];
+    });
+
+    var cx = x + 12, cy = y + (side ? 86 : 136), cw = side ? 372 : w - 24, ch = side ? 172 : 200;
+    var P = s.pr, K = s.ticket;
+    if (P) {
+      var BADGE = { open: ['', 'opened'], run: ['busy', 'checks running'], red: ['bad', 'checks fail'], green: ['read', 'checks green'], merged: ['done', 'merged'] };
+      var bd = BADGE[P.status];
+      sim.place(sim.box('card', 'card'), cx, cy, cw, ch);
+      sim.place(sim.box('k-num', 'num'), cx + 12, cy + 10, 50, 28).textContent = '#' + P.n;
+      sim.place(sim.box('k-ti', 'ti'), cx + 56, cy + 10, cw - 196, 28).textContent = 'DB port for ' + P.name;
+      sim.place(sim.box('k-badge', 'status sm ' + bd[0] + (s.hot.badge ? ' hot' : '')), cx + cw - 136, cy + 12, 124, 28).textContent = bd[1];
+      sim.place(sim.box('k-file', 'fpath'), cx + 12, cy + 44, cw - 24, 20).textContent = P.file;
+      sim.place(sim.box('k-diff', 'dl' + (P.policy === 'fail' ? ' bad' : '')), cx + 12, cy + 66, cw - 24, 32).textContent = diffLine(P);
+      var CK = { '': ['', 'waiting'], run: ['busy', 'running'], pass: ['read', 'pass'], fail: ['bad', 'fails'] };
+      [['syntax', 'syntax: valid file'], ['policy', 'policy: DB ports 5432-5439']].forEach(function (c, i) {
+        var r = CK[P[c[0]]], ry = cy + 104 + i * 32;
+        sim.place(sim.box('k-ck-' + c[0], 'ck'), cx + 12, ry, cw - 130, 28).textContent = c[1];
+        sim.place(sim.box('k-cb-' + c[0], 'status sm ' + r[0] + (c[0] === 'policy' && s.hot.badge && P.policy === 'fail' ? ' hot' : '')), cx + cw - 106, ry + 2, 94, 28)
+          .textContent = r[1];
+      });
+      if (!side) sim.place(sim.box('k-note', 'sub'), cx + 12, cy + 172, cw - 24, 20).textContent =
+        P.status === 'merged' ? 'merged by the network team, delivered from main' : 'checks only: nothing deploys before the merge';
+    } else if (K) {
+      var TS = { 'new': ['', 'new'], net: ['warn', 'with network'], db: ['warn', 'with database'], closed: ['done', 'closed'] }[K.status];
+      sim.place(sim.box('card', 'card'), cx, cy, cw, ch);
+      sim.place(sim.box('k-num', 'num'), cx + 12, cy + 10, 160, 28).textContent = 'Ticket #' + K.n;
+      sim.place(sim.box('k-badge', 'status sm ' + TS[0]), cx + cw - 146, cy + 12, 134, 28).textContent = TS[1];
+      sim.place(sim.box('k-quote', 'sub it'), cx + 12, cy + 50, cw - 24, 22).textContent = '"Please open a port for ' + K.name + '."';
+      sim.place(sim.box('k-l1', 'sub'), cx + 12, cy + 92, cw - 24, 20).textContent = 'a text request: no diff, no checks';
+      sim.place(sim.box('k-l2', 'sub'), cx + 12, cy + 120, cw - 24, 20).textContent = 'the change is made out of sight,';
+      sim.place(sim.box('k-l3', 'sub'), cx + 12, cy + 144, cw - 24, 20).textContent = 'by the network team, at their pace';
+    } else {
+      sim.place(sim.box('card-none', 'card none'), cx, cy, cw, ch);
+      sim.place(sim.box('k-none', 'sub c'), cx + 12, cy + ch / 2 - 10, cw - 24, 20).textContent = 'no change requested yet';
+    }
+
+    var fx = side ? x + 396 : x + 14, fy = side ? y + 86 : y + 348, fw = side ? w - 410 : w - 28, n = side ? 5 : 3;
+    html(sim.place(sim.box('fw-t', 'fw'), fx, fy, fw, 24), 'Live firewall' + (side ? '' : '<span>applied from main</span>'));
+    var rs = s.rules.slice(-n), ro = s.rules.length - rs.length;
+    rs.forEach(function (r, j) {
+      var k = ro + j;
+      sim.place(sim.box('rule-' + k, 'rule' + (r.cls ? ' ' + r.cls : '') + (s.hot['rule' + k] ? ' hot' : '')), fx, fy + 30 + j * 28, fw, 26)
+        .textContent = r.port + '  ' + r.from;
+    });
+  }
+
+  Sim.create({
+    id: 'change-flow',
+    size: [1200, 540],
+    portrait: [640, 714],
+    autoDelay: 3000,
+    recap: {
+      remember: 'To change another team\'s infrastructure, open a pull request in their repository: their pipeline checks it without deploying, you fix what fails, and the owners review the green PR and merge it, which delivers it.',
+      mistake: 'Opening the repository to other teams without checks behind it, or letting them merge to main. Without the owners\' checks, self-service only moves the risk to the other team; and a PR nobody reviews waits as long as a ticket.',
+      simplified: 'Two teams, one kind of firewall rule and two checks. The days, minutes and hand-off counts are illustrative. Real teams still talk: a PR is also a conversation, and complex or risky changes still get a full review.',
+      lecture: 'Lecture 9'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      drawTimeline(sim, s, G);
+      drawPanel(sim, s, G);
+    },
+
+    intro: { caption: 'The network team owns network-infra; only they merge to main. The database team needs a port for a new replica.',
+      why: 'Ownership is good: the network team knows the internals and answers for them. The question is how another team gets a small change in without waiting days for the owners to find time.',
+      code: '* @example/network-team   # .github/CODEOWNERS: the owners review every change' },
+    steps: [
+      { caption: 'The database team files a ticket. A day later the network team asks: which port, from where? A day to answer.',
+        why: 'A ticket is text, not a change. Each question waits until the other team finds time, and every wait is a context switch for someone. The checks lane stays empty: only people read a ticket.',
+        code: '',
+        run: function (s, sim) { startTicket(s); return playTicket(s, sim, 0, 3); } },
+      { caption: 'The network team opens 5433 by mistake. Still blocked, another round: closed on day 6, after 5 hand-offs.',
+        why: 'This is ticket ping-pong. The requester sees the change only when it is live, and here wrong, because the work happens out of sight. Each round costs days, for a change of one line.',
+        code: '',
+        run: function (s, sim) { return playTicket(s, sim, 3, 6); } },
+      { caption: 'For replica-3 the database team opens PR #7 itself. The owners\' checks run on it, without deploying: policy fails.',
+        why: 'A pull request carries the change itself, on a branch, visible to both teams. The network team\'s pipeline checks it against their rules but deploys nothing: only main is delivered. 5000-6000 breaks the rule that DB ports are 5432-5439.',
+        code: 'gh pr create --repo example/network-infra --title "DB port for replica-3"',
+        run: async function (s, sim) {
+          startPr(s, '5000-6000');
+          sim.render(); await sim.wait(900);
+          await checks(s, sim);
+        } },
+      { caption: 'The database team reads the failure and fixes it in minutes: port 5432 only. All checks green, nobody else involved.',
+        why: 'The checks answer the routine questions a person used to ask, at once and the same way every time. The requester loops with the pipeline, not with the owners, so nobody on the network team has been interrupted yet.',
+        code: 'git commit -am "Open port 5432 only" && git push',
+        run: async function (s, sim) {
+          push(s, '5432', 'fixes: 5432 only', 13);
+          sim.render(); await sim.wait(800);
+          await checks(s, sim);
+        } },
+      { caption: 'The network team reviews the green PR when they can and merges it. The merge to main delivers the rule automatically.',
+        why: 'The owners keep control: only they merge, and they can still comment or ask for changes in the PR. The routine review is already done, so a green PR often needs only a short look. One hand-off instead of five.',
+        code: 'gh pr merge 7 --squash',
+        run: function (s, sim) { return merge(s, sim, 240, false, 'replica-3 by pull request'); } },
+      { caption: 'Frequent changes get a simple file, db-ports.yaml. Replica-4 is one added line: green, a quick look, merged.',
+        why: 'A self-service interface: a small data file for the change other teams make often, with the owners\' checks behind it. The complex internals in rules.tf stay with the network team. Now try the buttons.',
+        code: '- { port: 5432, from: replica-4 }   # firewall/db-ports.yaml',
+        buttons: ['ticket', 'pr', 'fail', 'merge'],
+        run: async function (s, sim) {
+          s.iface = true; s.pr = null; s.hot = { yaml: true };
+          sim.render(); await sim.wait(1100);
+          startPr(s, '5432'); s.hot = { yaml: true };
+          sim.render(); await sim.wait(800);
+          await checks(s, sim);
+          sim.render(); await sim.wait(700);
+          await merge(s, sim, 30, true, 'replica-4 via db-ports.yaml');
+        } }
+    ],
+    buttons: {
+      ticket: { label: 'Ticket', caption: 'The database team files a ticket for the next replica.',
+        why: 'For contrast: the same small change as a ticket. Every question and every mistake costs another round of waiting, and the change stays out of sight until it is done.',
+        code: '',
+        run: async function (s, sim) {
+          var P = openPr(s);
+          if (P) { sim.say('PR #' + P.n + ' for ' + P.name + ' is still open. Finish it first: fix it or merge it.'); return; }
+          startTicket(s);
+          await playTicket(s, sim, 0, 6, true);
+          var T = s.ticket, h = handoffs(s.flow);
+          sim.say(T.wrong ? 'Ticket #' + T.n + ' for ' + T.name + ': a wrong port again. Closed on day ' + s.flow.time + ', after ' + h + ' hand-offs.'
+            : 'Ticket #' + T.n + ' for ' + T.name + ': no mistake this time, still closed only on day ' + s.flow.time + ', after ' + h + ' hand-offs.');
+        } },
+      pr: { label: function (s) { var P = openPr(s); return P && P.status === 'red' ? 'Fix the PR' : 'Pull request'; },
+        caption: 'The database team works on a pull request.',
+        why: 'The requester does the work in the owners\' repository. The pipeline checks every push to the PR without deploying it, so a red PR is fixed by the team that opened it, without asking anyone.',
+        code: '',
+        run: async function (s, sim) {
+          var P = openPr(s);
+          if (P && P.status === 'green') { sim.say('PR #' + P.n + ' is already green. It waits for the network team: Merge.'); return; }
+          if (P) {
+            push(s, '5432', 'fixes: 5432 only', 10);
+            sim.say('The database team fixes PR #' + P.n + ' itself: port 5432. The checks run again.', 'git commit -am "Use port 5432" && git push');
+            sim.render(); await sim.wait(600);
+          } else {
+            startPr(s, '5432');
+            P = s.pr;
+            sim.say('The database team opens PR #' + P.n + ': one line in db-ports.yaml for ' + P.name + '.', 'gh pr create --title "DB port for ' + P.name + '"');
+            sim.render(); await sim.wait(600);
+          }
+          await checks(s, sim, true);
+          sim.say(fit(['PR #' + P.n + ' is green after ' + elapsed(s.flow) + ', with no one on the network team involved. It waits for their review.',
+            'PR #' + P.n + ' is green after ' + elapsed(s.flow) + '. It waits for the network team\'s review.']));
+        } },
+      fail: { label: 'Policy fails', caption: 'The database team pushes a port outside the allowed range.',
+        why: 'The policy check is the network team\'s rule, written as code. It blocks the PR with a clear message, so the requester can fix it without asking anyone, and nothing wrong reaches main.',
+        code: '',
+        run: async function (s, sim) {
+          var P = openPr(s), port = BAD_PORTS[s.bads % BAD_PORTS.length];
+          if (P && P.status === 'red') { sim.say('PR #' + P.n + ' already fails the policy. Fix the PR.'); return; }
+          s.bads++;
+          if (P) {
+            push(s, port, 'changes it to ' + port, 5);
+            sim.say('The database team pushes port ' + port + ' to PR #' + P.n + '. The checks run again.', 'git commit -am "Use port ' + port + '" && git push');
+          } else {
+            startPr(s, port);
+            P = s.pr;
+            sim.say('The database team opens PR #' + P.n + ' with port ' + port + ' for ' + P.name + '.', 'gh pr create --title "DB port for ' + P.name + '"');
+          }
+          sim.render(); await sim.wait(600);
+          await checks(s, sim, true);
+          sim.say('Policy fails: ' + port + ' is not in 5432-5439. PR #' + P.n + ' turns red and cannot be merged until the database team fixes it.');
+        } },
+      merge: { label: 'Merge', caption: 'The network team looks at the pull request.',
+        why: 'Only the owners merge to main. A green PR has already passed their checks, so the review is short; a red one cannot be merged. The merge starts the delivery from main.',
+        code: '',
+        run: async function (s, sim) {
+          var P = openPr(s);
+          if (!P) { sim.say('There is no open pull request to merge. The database team opens one first.'); return; }
+          if (P.status !== 'green') {
+            s.hot = { badge: true };
+            sim.say('Merge is blocked: PR #' + P.n + ' fails the policy check. Only a green PR can be merged into main.', '');
+            return;
+          }
+          sim.say(null, 'gh pr merge ' + P.n + ' --squash');
+          await merge(s, sim, s.flow.time + 28, true, P.name + ' via db-ports.yaml', true);
+          sim.say(fit(['The network team takes a quick look and merges PR #' + P.n + '. Main delivers port ' + P.port + ' for ' + P.name + ' in ' + elapsed(s.flow) + '.',
+            'The network team merges PR #' + P.n + '. Delivered from main in ' + elapsed(s.flow) + '.']));
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

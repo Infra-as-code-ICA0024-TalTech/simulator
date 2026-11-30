@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Removing from code is not removing from the server · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ltitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ltitle span { font-size: 20px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.runs { font-family: var(--font-mono); font-size: 17px; line-height: 30px; text-align: center; color: var(--muted);
+  background: var(--surface); border: 2px solid var(--line-strong); border-radius: 999px; white-space: nowrap; overflow: hidden; }
+.runs.v { font-size: 15px; line-height: 22px; }
+.runs.on { border-color: var(--accent); color: var(--accent-text); box-shadow: var(--ring); }
+.codecard { border: 2px solid var(--line-strong); border-radius: 14px; background: var(--surface); }
+.ticon img { display: block; width: 100%; height: 100%; }
+.fname { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+.ci { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); color: var(--edge);
+  font-family: var(--font-mono); font-size: 18px; line-height: 23px; white-space: pre; padding: 0 12px;
+  display: flex; align-items: center; overflow: hidden; }
+.ci.v { font-size: 15px; line-height: 20px; padding: 0 10px; }
+.ci.absent { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.ci.edit { border-color: var(--accent); background: var(--surface); }
+.ci.absent.edit { background: var(--bad-bg); }
+.ci.cut { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); text-decoration: line-through; }
+.ci.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.server { border: 3px solid var(--edge); border-radius: 14px; background: var(--surface); }
+.server.drift { border-color: var(--warn); }
+.slot { border: 2px dashed var(--line-strong); border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  font-size: 18px; color: var(--muted); white-space: nowrap; }
+.sname { font-size: 24px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 32px; }
+.sname span { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.sname.v { font-size: 19px; line-height: 28px; }
+.sname.v span { font-size: 13px; margin-left: 6px; }
+.row { border: 2px solid var(--line-strong); border-radius: 8px; background: var(--surface-2); display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; padding: 0 10px; overflow: hidden; white-space: nowrap; }
+.row .nm { font-family: var(--font-mono); font-size: 17px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.row .tg { font-size: 15px; font-weight: 700; color: var(--muted); flex: none; }
+.row.v { padding: 0 8px; border-radius: 6px; }
+.row.v .nm { font-size: 15px; }
+.row.v .tg { font-size: 13px; }
+.row.m { border-color: var(--read); background: var(--read-bg); }
+.row.m .tg { color: var(--read); }
+.row.img, .row.hand { border-style: dashed; background: var(--skip-bg); }
+.row.img .nm, .row.hand .nm { color: var(--muted); }
+.row.left { border-color: var(--warn); background: var(--warn-bg); }
+.row.left .nm, .row.left .tg { color: var(--warn); }
+.row.doom { border-color: var(--bad); background: var(--bad-bg); }
+.row.doom .nm, .row.doom .tg { color: var(--bad); }
+.row.none { border: 2px dashed var(--line); background: transparent; }
+.row.none .nm { color: var(--muted); }
+.row.none.miss { border-color: var(--warn); }
+.row.none.miss .tg { color: var(--warn); }
+.row.none.gone { border-color: var(--bad); }
+.row.none.gone .tg { color: var(--bad); }
+.row.none.diff { border-color: var(--warn); }
+.row.none.diff .nm, .row.none.diff .tg { color: var(--warn); }
+.row.none.ok .tg { color: var(--read); }
+.row.chg { box-shadow: 0 0 0 4px var(--warn); }
+.row.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.out { font-family: var(--font-mono); font-size: 17px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted); white-space: nowrap; }
+.out.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.out.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.out.v { font-size: 15px; }
+.divider { background: var(--line); }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  // every item a server can have, in display order (one fixed row per item on every server)
+  var ORDER = ['ssh', 'py', 'nginx', 'php', 'user', 'cron', 'svc', 'htop'];
+  var ITEMS = {
+    ssh: { label: 'openssh-server', origin: 'image' },
+    py: { label: 'python3', origin: 'image' },
+    nginx: { label: 'nginx', code: ['package: name=nginx', '  state=present'] },
+    php: { label: 'php', code: ['package: name=php', '  state=present'], absent: ['package: name=php', '  state=absent'] },
+    user: { label: 'user deploy', code: ['user: name=deploy', '  state=present'], absent: ['user: name=deploy', '  state=absent'] },
+    cron: { label: '/etc/cron.d/backup', code: ['copy: src=backup.cron', '  dest=/etc/cron.d/backup'],
+      absent: ['file: path=/etc/cron.d/backup', '  state=absent'] },
+    svc: { label: 'nginx.service', code: ['service: name=nginx', '  state=started'] },
+    htop: { label: 'htop', origin: 'hand', absent: ['package: name=htop', '  state=absent'] }
+  };
+  var REMOVABLE = ['php', 'cron', 'user'];   // the sim keeps nginx and its service in the code
+
+  function server(n, extra) {
+    var items = { ssh: { origin: 'image' }, py: { origin: 'image' } };
+    (extra || []).forEach(function (id) { items[id] = { origin: ITEMS[id].origin || 'code' }; });
+    return { n: n, name: 'web-' + n, items: items, changed: {}, out: null };
+  }
+  function fresh() {
+    return { code: ['nginx', 'php', 'user', 'cron', 'svc'].map(function (id) { return { id: id, st: 'present' }; }),
+      servers: [server(1, ['htop'])], next: 2, runs: 0, last: '', hot: null, busy: false };
+  }
+  function inCode(s, id) { for (var i = 0; i < s.code.length; i++) if (s.code[i].id === id) return s.code[i]; return null; }
+  function leftover(s, S, id) { var it = S.items[id]; return !!it && it.origin === 'code' && !inCode(s, id); }
+  function leftovers(s) {
+    var out = [];
+    ORDER.forEach(function (id) {
+      var on = s.servers.filter(function (S) { return leftover(s, S, id); }).map(function (S) { return S.name; });
+      if (on.length) out.push(ITEMS[id].label + ' on ' + list(on));
+    });
+    return out;
+  }
+  function clear(s) { s.servers.forEach(function (S) { S.changed = {}; S.out = null; }); s.code.forEach(function (c) { c.edit = false; }); }
+  function list(a) { return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+
+  /* Run: go through the items in the code, one by one, and change only what differs. Nothing else is looked at. */
+  async function run(s, sim, fast, only) {
+    var w = fast ? 300 : 450, targets = only ? [only] : s.servers, counts = targets.map(function () { return 0; });
+    clear(s); s.busy = true;
+    if (!only) { s.runs++; s.last = 'run ' + s.runs; } else s.last = 'build ' + only.name;
+    for (var i = 0; i < s.code.length; i++) {
+      var c = s.code[i];
+      s.hot = c.id; sim.render(); await sim.wait(w);
+      targets.forEach(function (S, j) {
+        var has = !!S.items[c.id];
+        if (c.st === 'present' && !has) { S.items[c.id] = { origin: 'code' }; S.changed[c.id] = 'add'; counts[j]++; }
+        if (c.st === 'absent' && has) { delete S.items[c.id]; S.changed[c.id] = 'del'; counts[j]++; }
+      });
+      sim.render(); await sim.wait(w);
+    }
+    s.hot = null; s.busy = false;
+    targets.forEach(function (S, j) {
+      S.out = [counts[j] ? 'warn' : 'read', 'changed=' + counts[j]];
+    });
+    return targets.map(function (S, j) { return { name: S.name, n: counts[j] }; });
+  }
+
+  /* New server: the base image, then the code. With two servers, the older one is replaced. */
+  async function build(s, sim, fast) {
+    var S = server(s.next++), slot = s.servers.length, old = null;
+    clear(s);
+    if (s.servers.length >= 2) {
+      slot = s.servers[0].n < s.servers[1].n ? 0 : 1;
+      old = s.servers[slot].name;
+    }
+    s.servers[slot] = S;
+    sim.render(); await sim.wait(fast ? 400 : 700);
+    await run(s, sim, fast, S);
+    return { name: S.name, old: old };
+  }
+
+  async function cut(s, sim, id) {
+    var c = inCode(s, id);
+    clear(s); c.cut = true; sim.render(); await sim.wait(700);
+    s.code = s.code.filter(function (x) { return x !== c; });
+  }
+  function addAbsent(s, id) { clear(s); s.code.push({ id: id, st: 'absent', edit: true }); }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { v: false, code: [20, 48, 410, 440], ci: [44, 64, 56], hd: [11, 24], pill: [1040, 7, 140, 34],
+      xs: [480, 840], sw: 340, sy: 48, sh: 440, nh: [8, 32], ry: 50, rp: 48, rh: 40, out: [498, 36] };
+    // portrait: no column titles, one-line code items, so the whole page fits on a phone without scrolling
+    return { v: true, code: [20, 0, 600, 232], ci: [34, 32, 28], hd: [6, 22], pill: [466, 4, 140, 26],
+      xs: [20, 330], sw: 290, sy: 242, sh: 284, nh: [3, 28], ry: 34, rp: 31, rh: 27, out: [534, 32] };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+
+  /* One server row: what it is and how the code sees it. */
+  function rowOf(s, S, id) {
+    var it = S.items[id], c = inCode(s, id), ch = S.changed[id];
+    if (it) {
+      if (c && c.st === 'present') return ['m', ch === 'add' ? 'installed' : 'managed'];
+      if (c && c.st === 'absent') return ['doom', 'to remove'];
+      if (it.origin === 'image') return ['img', 'base image'];
+      if (it.origin === 'hand') return ['hand', 'by hand'];
+      return ['left', 'left behind'];
+    }
+    if (ch === 'del') return ['none gone', 'removed'];
+    if (c && c.st === 'present') return ['none miss', 'missing'];
+    if (c) return ['none ok', 'absent'];
+    // another server has it, the code does not mention it: the servers differ
+    if (s.servers.some(function (T) { return T !== S && T.items[id]; })) return ['none diff', 'not installed'];
+    return null;
+  }
+
+  Sim.create({
+    id: 'partial-state',
+    size: [1200, 540],
+    portrait: [640, 572],
+    autoDelay: 2800,
+    recap: {
+      remember: 'A configuration tool manages only what the code mentions. Deleting an item from the code leaves it on the servers; removing it takes an explicit step such as <code>state=absent</code>.',
+      mistake: 'Deleting a package or file from the playbook and expecting the next run to uninstall it. It stays on every old server, unmanaged and unpatched, while new servers never get it: servers from the same code differ.',
+      simplified: 'Eight items stand for a whole server. A tool with state, such as Terraform (see Code, state, cloud), destroys what you remove from the code, and rebuilding servers from code also avoids leftovers. Real removals can leave config files and dependencies behind.',
+      lecture: 'Lecture 3'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+
+      // the code: what the tool manages
+      var cx = G.code[0], cy = G.code[1], cw = G.code[2];
+      if (!G.v) sim.place(html(sim.box('ct', 'ltitle'), '<b>Code</b><span>what the tool manages</span>'), cx, 2, cw, 40);
+      sim.place(sim.box('card', 'codecard'), cx, cy, cw, G.code[3]);
+      var ic = sim.place(sim.box('icon', 'ticon'), cx + 12, cy + G.hd[0], G.hd[1], G.hd[1]);
+      if (!ic.firstChild) ic.innerHTML = '<img src="../assets/icons/ansible.svg" alt="Ansible">';
+      sim.place(sim.box('file', 'fname'), cx + 22 + G.hd[1], cy + G.hd[0] + (G.hd[1] - 20) / 2, 300, 20).textContent = 'site.yml';
+      s.code.forEach(function (c, i) {
+        var lines = c.st === 'absent' ? ITEMS[c.id].absent : ITEMS[c.id].code;
+        var cls = 'ci' + (G.v ? ' v' : '') + (c.st === 'absent' ? ' absent' : '') + (c.cut ? ' cut' : '') +
+          (c.edit ? ' edit' : '') + (s.hot === c.id ? ' hot' : '');
+        sim.place(sim.box('ci-' + c.id + '-' + c.st, cls), cx + 12, cy + G.ci[0] + i * G.ci[1], cw - 24, G.ci[2])
+          .textContent = G.v ? lines.join(' ').replace(/\s+/g, ' ') : lines.join('\n');
+      });
+
+      // the servers: what is really installed
+      if (!G.v) sim.place(html(sim.box('at', 'ltitle'), '<b>Servers</b><span>what is installed</span>'), G.xs[0], 2, G.pill[0] - G.xs[0] - 10, 40);
+      sim.place(sim.box('runs', 'runs' + (G.v ? ' v' : '') + (s.busy ? ' on' : '')), G.pill[0], G.pill[1], G.pill[2], G.pill[3])
+        .textContent = s.last || 'not run yet';
+      [0, 1].forEach(function (j) {
+        var S = s.servers[j], x = G.xs[j], w = G.sw;
+        if (!S) {
+          sim.place(sim.box('slot' + j, 'slot'), x, G.sy, w, G.sh).textContent = 'no second server yet';
+          return;
+        }
+        var k = 'S' + S.n, drift = ORDER.some(function (id) { return leftover(s, S, id); });
+        sim.place(sim.box(k, 'server' + (drift ? ' drift' : '')), x, G.sy, w, G.sh);
+        sim.place(html(sim.box(k + 'n', 'sname' + (G.v ? ' v' : '')), S.name + '<span>image + site.yml</span>'),
+          x + 12, G.sy + G.nh[0], w - 24, G.nh[1]);
+        ORDER.forEach(function (id, r) {
+          var R = rowOf(s, S, id);
+          if (!R) return;
+          var hot = s.hot === id && (R[0] !== 'img' && R[0] !== 'hand' && R[0] !== 'left');
+          var cls = 'row ' + R[0] + (G.v ? ' v' : '') + (S.changed[id] === 'add' ? ' chg' : '') + (hot ? ' hot' : '');
+          sim.place(html(sim.box(k + 'r' + id, cls), '<span class="nm">' + ITEMS[id].label + '</span><span class="tg">' + R[1] + '</span>'),
+            x + 10, G.sy + G.ry + r * G.rp, w - 20, G.rh);
+        });
+        if (S.out) sim.place(sim.box(k + 'o', 'out ' + S.out[0] + (G.v ? ' v' : '')), x, G.out[0], w, G.out[1]).textContent = S.out[1];
+      });
+      if (!sim.portrait) sim.place(sim.box('div', 'divider'), 450, 10, 2, 520);
+    },
+
+    intro: { caption: 'The code lists five items to manage. web-1 comes from the base image, plus htop someone installed by hand.',
+      why: 'A configuration tool manages only what the code mentions. Everything else on the server, from the base image or installed by hand, is outside its scope: the tool neither checks it nor changes it.',
+      code: '' },
+    steps: [
+      { caption: 'Run: the tool installs the five items. web-1 matches the code for what it mentions; the rest is not managed.',
+        why: 'The tool goes through the items in the code one by one and changes only what differs. openssh-server, python3 and htop are not in the code, so the run does not look at them. This is partial state management: the code covers part of the server.',
+        code: 'ansible-playbook site.yml',
+        run: function (s, sim) { return run(s, sim); } },
+      { caption: 'The site no longer needs php, so you delete the php item from the code. Nothing on web-1 changes.',
+        why: 'Deleting an item from the code is not an order to uninstall it. For the tool, php simply stops existing: it is no longer managed, so no run updates or patches it. On web-1 it is already left behind.',
+        code: '',
+        run: function (s, sim) { return cut(s, sim, 'php'); } },
+      { caption: 'Run again: changed=0. The tool checks the four items in the code and never looks at php. php stays.',
+        why: 'A run knows only the items in the code, so it cannot tell that php was ever managed. The code no longer describes web-1: php is still installed and unpatched, and nothing in Git says it is there.',
+        code: 'ansible-playbook site.yml',
+        run: function (s, sim) { return run(s, sim); } },
+      { caption: 'A new server, web-2, is built from the same code. It has no php: two servers from one code now differ.',
+        why: 'This is drift by omission. Nobody changed a server by hand, yet the servers differ, because the old one keeps what the code once installed. A test on a fresh server passes while the old server behaves differently.',
+        code: 'ansible-playbook site.yml --limit web-2',
+        run: function (s, sim) { return build(s, sim); } },
+      { caption: 'To really remove php, add it back to the code with state=absent. Now the code asks for no php.',
+        why: 'Removal is an explicit step. state=absent is still desired state: php must not be installed. Like any item it is idempotent: the run removes php where it is and does nothing where it is not.',
+        code: 'package: name=php state=absent',
+        run: function (s) { addAbsent(s, 'php'); } },
+      { caption: 'Run: the tool removes php from web-1, changed=1. On web-2 php is already absent, changed=0.',
+        why: 'Both servers now match the code, php included. But only because someone remembered php: the tool never warns that an item disappeared from the code, so leftovers usually go unnoticed.',
+        code: 'ansible-playbook site.yml',
+        run: function (s, sim) { return run(s, sim); } },
+      { caption: 'No server has php any more, so the absent item can go. Code and servers agree. Now try the buttons.',
+        why: 'Keep an absent item until every server, even one that was offline, has run it. Terraform needs no such step: its state remembers what it made and destroys what you remove. Rebuilt servers have no leftovers either.',
+        code: '',
+        buttons: ['remove', 'absent', 'run', 'new'],
+        run: function (s, sim) { return cut(s, sim, 'php'); } }
+    ],
+    buttons: {
+      remove: { label: 'Remove from code', caption: 'You delete an item from the code.',
+        why: 'Deleting an item only stops the tool from managing it. It stays on every server that has it, unmanaged and unpatched, until an explicit removal or a rebuild.',
+        code: '',
+        run: async function (s, sim) {
+          var ab = s.code.filter(function (c) { return c.st === 'absent'; })[0];
+          var id = ab ? ab.id : REMOVABLE.filter(function (x) { return inCode(s, x); })[0];
+          if (!id) { clear(s); sim.say('Only nginx and its service are left in the code; this sim keeps them. Reset starts again.'); return; }
+          await cut(s, sim, id);
+          var L = ITEMS[id].label, on = s.servers.filter(function (S) { return S.items[id]; }).map(function (S) { return S.name; });
+          if (ab) sim.say(on.length ? 'You drop ' + L + ': absent before a run removed it. It stays on ' + list(on) + ', left behind.' :
+            'You drop ' + L + ': absent. No server has ' + L + ' any more, so nothing is left behind.');
+          else sim.say(on.length ? 'You delete ' + L + ' from the code. It stays on ' + list(on) + ', now left behind, not managed.' :
+            'You delete ' + L + ' from the code. No server has it, so nothing is left behind.');
+        } },
+      absent: { label: 'Add \'absent\'', caption: 'You add an item with state=absent to the code.',
+        why: 'state=absent is the explicit removal: the item must not be there. The run removes it where it exists and changes nothing elsewhere.',
+        code: '',
+        run: function (s, sim) {
+          var id = ORDER.filter(function (x) {
+            return ITEMS[x].absent && !inCode(s, x) && s.servers.some(function (S) { var it = S.items[x]; return it && it.origin !== 'image'; });
+          })[0];
+          if (!id) { clear(s); sim.say('Nothing to mark absent: no server has a leftover or a package installed by hand.', ''); return; }
+          addAbsent(s, id);
+          var L = ITEMS[id].label;
+          sim.say(ITEMS[id].origin === 'hand' ? 'The code now says ' + L + ': absent. The next run removes it, although the code never installed it.' :
+            'The code now says ' + L + ': absent. The next run removes it where it is installed.', ITEMS[id].absent.join(' ').replace(/\s+/g, ' '));
+        } },
+      run: { label: 'Run', caption: 'The tool runs the items in the code on every server.',
+        why: 'The run changes only what differs from the items in the code. Anything the code does not mention is not checked, not changed and not reported.',
+        code: 'ansible-playbook site.yml',
+        run: async function (s, sim) {
+          var r = await run(s, sim, true), left = leftovers(s);
+          var t = 'Run: ' + r.map(function (x) { return 'changed=' + x.n + ' on ' + x.name; }).join(', ') + '.';
+          sim.say(t + (left.length ? ' Left behind: ' + list(left) + '.' : ' Nothing is left behind.'));
+        } },
+      'new': { label: 'New server', caption: 'A new server is built from the base image and the code.',
+        why: 'A new server gets the base image plus what the code says now, so it has no leftovers. With two servers, the older one is replaced.',
+        code: 'ansible-playbook site.yml --limit web-2',
+        run: async function (s, sim) {
+          var r = await build(s, sim, true);
+          sim.say(r.old ? r.name + ' replaces ' + r.old + ': built fresh from the code, so nothing is left behind on it.' :
+            r.name + ' is built from the base image and the code: it has only what the code mentions now.',
+            'ansible-playbook site.yml --limit ' + r.name);
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

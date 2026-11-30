@@ -1,3 +1,6 @@
 public/
 .DS_Store
 *-source-*.zip
+# companion GIFs and card posters: made by tools/record.py (just gifs, and the Pages build)
+sims/*.gif
+sims/*.png

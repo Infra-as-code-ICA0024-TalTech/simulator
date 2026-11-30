@@ -16,12 +16,17 @@ open:
 test:
     python3 tests/test_page.py
 
-# Build the GitHub Pages site into public/ like the CI build job.
+# Record the companion GIFs and card posters into sims/ (all ready sims, or the ids given).
+gifs *ids:
+    uv run tools/record.py {{ids}}
+
+# Build the GitHub Pages site into public/ like the CI build job (records the GIFs, a few minutes).
 pages:
     rm -rf public
     mkdir public && cp -r index.html assets sims public/
+    uv run tools/record.py --out public/sims
 
-# Run both CI jobs locally: page checks, then the Pages build.
+# Run the CI build locally: page checks, then the Pages build with the GIFs.
 ci: test pages
 
 # Remove the local public/ build.

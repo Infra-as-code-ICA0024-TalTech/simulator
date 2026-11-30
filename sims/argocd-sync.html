@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argo CD: Git to cluster · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 30px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 40px; overflow: hidden; }
+.ctitle span { font-size: 18px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.col { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; }
+.col.live { border: 3px solid var(--edge); }
+.col.on { border-color: var(--accent); box-shadow: var(--ring); }
+.repo { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.cm { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); display: flex; align-items: center;
+  gap: 10px; padding: 0 10px; overflow: hidden; white-space: nowrap; }
+.cm .sha { font-family: var(--font-mono); font-size: 16px; color: var(--muted); flex: none; }
+.cm .msg { font-size: 18px; color: var(--text); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cm .tg { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 2px solid var(--line-strong); color: var(--muted); background: var(--skip-bg); }
+.cm .tg.head { border-color: var(--edge); background: var(--edge); color: #ffffff; }
+.cm.old .msg, .cm.old .sha { color: var(--muted); }
+.cm.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.man { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+.fn { font-family: var(--font-mono); font-size: 14px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.fn.mid { line-height: 42px; }
+.ln { font-family: var(--font-mono); font-size: 19px; line-height: 28px; color: var(--text); white-space: nowrap;
+  padding: 0 8px; border-radius: 6px; border: 2px solid transparent; overflow: hidden; }
+.ln.sm { font-size: 16px; }
+.ln.hot { border-color: var(--accent); background: var(--surface); box-shadow: var(--ring); }
+.nm { font-size: 24px; font-weight: 700; color: var(--edge); line-height: 32px; white-space: nowrap; }
+.sub { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.sub.mono { font-family: var(--font-mono); color: var(--edge); }
+.lbl2 { font-size: 17px; font-weight: 700; color: var(--muted); line-height: 24px; white-space: nowrap; }
+.lbl2.mid { line-height: 38px; }
+.badge { font-size: 21px; font-weight: 700; text-align: center; border-radius: 999px; white-space: nowrap; overflow: hidden;
+  border: 3px solid var(--line-strong); background: var(--surface-2); color: var(--muted); display: flex;
+  align-items: center; justify-content: center; }
+.badge.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.badge.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.badge.info { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.badge.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.status { font-size: 16px; font-weight: 700; line-height: 30px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.diff { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+.diff.warn { border-color: var(--warn); background: var(--warn-bg); }
+.dl { font-family: var(--font-mono); font-size: 16px; line-height: 22px; color: var(--warn); white-space: nowrap; overflow: hidden; }
+.dl.none { color: var(--muted); }
+.obj { border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface); }
+.obj.git { border-color: var(--edge); }
+.obj.on { border-color: var(--accent); box-shadow: var(--ring); }
+.obj.warn { border-color: var(--warn); background: var(--warn-bg); }
+.obj.del { border-color: var(--bad); background: var(--bad-bg); }
+.obj.ctl { border-style: dashed; }
+.obj.gone { border: 2px dashed var(--skip); background: transparent; }
+.oname.gone { color: var(--skip); font-weight: 400; font-style: italic; }
+.kind { font-size: 14px; font-weight: 700; color: var(--muted); line-height: 18px; white-space: nowrap; overflow: hidden; }
+.kind i { font-style: normal; font-weight: 400; font-family: var(--font-mono); color: var(--edge); margin-left: 6px; }
+.otag { font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 1.5px solid var(--edge); color: var(--edge); background: var(--surface); overflow: hidden; }
+.otag.sm { font-size: 11px; }
+.otag.ctl { border-color: var(--line-strong); color: var(--muted); }
+.otag.hand { border-color: var(--warn); color: var(--warn); }
+.oname { font-size: 19px; font-weight: 700; color: var(--edge); line-height: 26px; white-space: nowrap; overflow: hidden; }
+.ov { font-family: var(--font-mono); font-size: 15px; line-height: 22px; color: var(--text); white-space: nowrap; overflow: hidden; }
+.ov.r { text-align: right; }
+.chipv { font-family: var(--font-mono); font-size: 15px; line-height: 22px; text-align: center; white-space: nowrap;
+  border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); overflow: hidden; }
+.chipv.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.pod { border: 2px solid var(--read); background: var(--read-bg); border-radius: 6px; }
+.pod.start { border-color: var(--info); background: var(--info-bg); }
+.pod.fail { border-color: var(--bad); background: var(--bad-bg); }
+.pod.stop { border: 2px dashed var(--skip); background: transparent; }
+.tree { background: var(--line-strong); }
+.tree.on { background: var(--accent); }
+.wire { background: var(--line-strong); }
+.wire.dash { background: repeating-linear-gradient(90deg, var(--line-strong) 0 8px, transparent 8px 14px); }
+.wire.dash.v { background: repeating-linear-gradient(180deg, var(--line-strong) 0 8px, transparent 8px 14px); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--line-strong); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.l { border-width: 8px 13px 8px 0; border-right-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.u { border-width: 0 8px 13px 8px; border-bottom-color: currentColor; }
+.ah.on { color: var(--accent); }
+.wl { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 20px; text-align: center; white-space: nowrap; }
+.wl.left { text-align: left; }
+.wl.right { text-align: right; }
+.wl.on { color: var(--accent-text); }
+.lg { font-size: 14px; color: var(--muted); line-height: 20px; white-space: nowrap; }
+.sw { border-radius: 4px; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var SHAS = ['3f9c2ab', 'b7e2a41', 'c9d04e1', 'e15a7f3', '4a8b0d2', '91c6e3f', 'd02f5b8', '7e4a1c9', 'a6d3f20', '58b1e7c',
+    'f3a90d6', '2c7e4b1', '6b0d93e', 'e8f21a7', '0d5c6b4', '97a3e2f'];
+  var BROKEN = { 'v1.5': true };   // a tag that was never pushed to the registry
+  var NS = 'guestbook-dev';
+  var OPS = { '': ['', 'idle'], poll: ['busy', 'polling Git'], compare: ['busy', 'comparing with live'],
+    watch: ['warn', 'live objects changed'], sync: ['busy', 'syncing: apply'], heal: ['busy', 'self-heal: apply'],
+    prune: ['bad', 'pruning ConfigMap'] };
+  var HEALTH = { Healthy: 'read', Progressing: 'info', Degraded: 'bad' };
+
+  function sha(n) { return n < SHAS.length ? SHAS[n] : ('000000' + ((n * 2654435761) >>> 0).toString(16)).slice(-7); }
+  function spec(r, i, cm) { return { replicas: r, image: i, cm: cm }; }
+  /* The pod-template hash: the ReplicaSet name follows the pod template (here only the image). */
+  function rsHash(img) {
+    var h = 2166136261;
+    for (var i = 0; i < img.length; i++) { h ^= img.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+    return ('00000' + ((h ^ (h >>> 16)) >>> 0).toString(16)).slice(-5);
+  }
+  function podName(p) { return ('xxxxx' + (((p.id + 11) * 2654435761) >>> 0).toString(36)).slice(-5); }
+
+  function fresh() {
+    var s = {
+      commits: [{ sha: sha(0), msg: 'add guestbook manifests', spec: spec(3, 'v1.3', true) },
+                { sha: sha(1), msg: 'image v1.4', spec: spec(3, 'v1.4', true) }],
+      n: 2, app: { seen: sha(1), synced: sha(1), op: '' },
+      live: { replicas: 3, image: 'v1.4', cm: true, pruned: false, hand: false, deadline: false, rs: [] },
+      pods: 0, hot: {}, lit: {}, ctl: '', edits: 0, hands: 0, minor: 5
+    };
+    var rs = { img: 'v1.4', want: 3, pods: [] };
+    for (var i = 0; i < 3; i++) rs.pods.push({ id: s.pods++, st: 'run' });
+    s.live.rs.push(rs);
+    return s;
+  }
+  function head(s) { return s.commits[s.commits.length - 1]; }
+  function bySha(s, x) { for (var i = 0; i < s.commits.length; i++) if (s.commits[i].sha === x) return s.commits[i]; return null; }
+  function target(s) { return bySha(s, s.app.seen).spec; }
+  function rsOf(L, img) { for (var i = 0; i < L.rs.length; i++) if (L.rs[i].img === img) return L.rs[i]; return null; }
+  function active(p) { return p.st !== 'stop'; }
+
+  /* What Argo CD reports: the live objects compared with Git at the revision it last fetched. */
+  function diffs(s) {
+    var t = target(s), L = s.live, d = [];
+    if (L.replicas !== t.replicas) d.push(['replicas', 'replicas: ' + L.replicas + ' → ' + t.replicas]);
+    if (L.image !== t.image) d.push(['image', 'image: ' + L.image + ' → ' + t.image]);
+    if (L.cm !== t.cm) d.push(['cm', t.cm ? 'ConfigMap: missing' : 'ConfigMap: not in Git']);
+    return d;
+  }
+  function diffKinds(s) { var k = {}; diffs(s).forEach(function (d) { k[d[0]] = true; }); return k; }
+  function syncStatus(s) { return diffs(s).length ? 'OutOfSync' : 'Synced'; }
+  /* Health of the Deployment, from its pods: all wanted pods of the current template running = Healthy. */
+  function health(s) {
+    var L = s.live, cur = rsOf(L, L.image);
+    var others = L.rs.some(function (r) { return r !== cur && r.pods.some(active); });
+    var run = cur ? cur.pods.filter(function (p) { return p.st === 'run'; }).length : 0;
+    var act = cur ? cur.pods.filter(active).length : 0;
+    if (run === L.replicas && act === L.replicas && !others) return 'Healthy';
+    if (BROKEN[L.image] && L.deadline) return 'Degraded';
+    return 'Progressing';
+  }
+
+  /* A new commit on top of HEAD: only Git changes. */
+  function commit(s, change, msg, kind, of) {
+    var h = head(s), c = { sha: sha(s.n++), msg: msg, spec: spec(h.spec.replicas, h.spec.image, h.spec.cm), kind: kind || '', of: of || null };
+    Object.keys(change).forEach(function (f) { c.spec[f] = change[f]; });
+    s.commits.push(c);
+    s.hot = { ['c:' + c.sha]: true };
+    ['replicas', 'image'].forEach(function (f) { if (c.spec[f] !== h.spec[f]) s.hot['m:' + f] = true; });
+    return c;
+  }
+  /* git revert HEAD: a new commit with the content of HEAD's parent. */
+  function revert(s) {
+    var h = head(s), parent = s.commits[s.commits.length - 2];
+    var msg = h.kind === 'revert' ? 'Reapply "' + bySha(s, h.of).msg + '"' : 'Revert "' + h.msg + '"';
+    return commit(s, parent.spec, msg, 'revert', h.sha);
+  }
+
+  /* Argo CD polls Git: fetch the branch, then compare with the live objects. */
+  async function poll(s, sim, w) {
+    s.app.op = 'poll'; s.lit = { poll: true };
+    sim.render(); await sim.wait(w);
+    s.app.seen = head(s).sha; s.app.op = 'compare'; s.lit = {};
+    sim.render(); await sim.wait(w * 0.8);
+    s.app.op = '';
+    sim.render(); await sim.wait(w * 0.8);
+  }
+  /* Argo CD watches the cluster: a change to a managed object shows up at once. */
+  async function watch(s, sim, w) {
+    s.app.op = 'watch'; s.lit = { watch: true };
+    sim.render(); await sim.wait(w);
+    s.app.op = ''; s.lit = {};
+  }
+  /* A sync: apply the objects that differ through the Kubernetes API; prune what Git no longer has. */
+  async function sync(s, sim, w, heal) {
+    var t = target(s), L = s.live, k = diffKinds(s);
+    if (!Object.keys(k).length) return false;
+    s.app.op = heal ? 'heal' : 'sync'; s.lit = { apply: true };
+    if (k.replicas || k.image) {
+      L.replicas = t.replicas;
+      if (L.image !== t.image) { L.image = t.image; L.deadline = false; }
+      L.hand = false; s.lit.dep = true;
+    }
+    if (k.cm && !t.cm) {
+      s.app.op = 'prune'; s.lit.cmDel = true;
+      sim.render(); await sim.wait(w * 1.2);
+      L.cm = false; L.pruned = true; delete s.lit.cmDel;
+    } else if (k.cm) { L.cm = true; L.pruned = false; s.lit.cm = true; }
+    s.app.synced = s.app.seen;
+    sim.render(); await sim.wait(w);
+    s.app.op = ''; s.lit = {};
+    if (k.replicas || k.image) await rollout(s, sim, w);
+    return true;
+  }
+
+  function podCount(n) { return n + ' pod' + (n === 1 ? '' : 's'); }
+
+  /* The controllers do the rollout: Deployment -> ReplicaSets -> pods. Argo CD is not involved. */
+  async function rollout(s, sim, w, podsOnly) {
+    var L = s.live, N = L.replicas, bad = !!BROKEN[L.image], cur = rsOf(L, L.image);
+    if (!podsOnly) {
+      var created = !cur;
+      if (!cur) { cur = { img: L.image, want: 0, pods: [] }; L.rs.push(cur); }
+      var old = L.rs.filter(function (r) { return r !== cur; });
+      // old ReplicaSets without running pods are scaled down first
+      old.forEach(function (r) { if (!r.pods.some(function (p) { return p.st === 'run'; })) r.want = 0; });
+      var stable = old.filter(function (r) { return r.want > 0; });
+      if (bad && stable.length) {
+        // a rolling update that cannot finish: maxSurge 25%, maxUnavailable 25%
+        var surge = Math.ceil(N / 4), un = Math.floor(N / 4);
+        stable.forEach(function (r, i) { r.want = i ? 0 : N - un; });
+        cur.want = Math.min(N, surge + un);
+      } else {
+        cur.want = N;
+        stable.forEach(function (r) { r.want = 0; });
+      }
+      s.ctl = 'Deployment controller: ' + (created ? 'new ReplicaSet ' + rsHash(cur.img) : 'ReplicaSet to ' + N);
+      s.lit = { dc: true };
+      sim.render(); await sim.wait(w * 0.9);
+    }
+    // ReplicaSet controller: create missing pods; drop pods that do not run first
+    var added = 0, dropped = 0;
+    L.rs.forEach(function (r) {
+      var act = r.pods.filter(active);
+      while (act.length < r.want) { var p = { id: s.pods++, st: 'start' }; r.pods.push(p); act.push(p); added++; }
+      var extra = act.length - r.want;
+      for (var i = act.length - 1; extra > 0 && i >= 0; i--) if (act[i].st !== 'run') { act[i].st = 'stop'; extra--; dropped++; }
+    });
+    if (added || dropped) {
+      s.ctl = 'ReplicaSet controller: ' + (added ? '+' + podCount(added) : '') + (added && dropped ? ', ' : '') + (dropped ? '-' + podCount(dropped) : '');
+      s.lit = { rc: true };
+      sim.render(); await sim.wait(w);
+    }
+    // the node (kubelet) pulls the image and starts the containers
+    var starting = [], failing = false;
+    L.rs.forEach(function (r) { r.pods.forEach(function (p) { if (p.st === 'start') { starting.push(p); if (BROKEN[r.img]) failing = true; } }); });
+    if (starting.length) {
+      L.rs.forEach(function (r) { r.pods.forEach(function (p) { if (p.st === 'start') p.st = BROKEN[r.img] ? 'fail' : 'run'; }); });
+      s.ctl = failing ? 'kubelet: cannot pull guestbook:' + L.image : 'kubelet: ' + podCount(starting.length) + ' running';
+      s.lit = {};
+      sim.render(); await sim.wait(w);
+    }
+    // ReplicaSet controller: remove running pods that are no longer wanted
+    var removed = 0;
+    L.rs.forEach(function (r) {
+      var act = r.pods.filter(active), extra = act.length - r.want;
+      for (var i = act.length - 1; extra > 0 && i >= 0; i--) { act[i].st = 'stop'; extra--; removed++; }
+    });
+    if (removed) {
+      s.ctl = 'ReplicaSet controller: -' + podCount(removed); s.lit = { rc: true };
+      sim.render(); await sim.wait(w);
+    }
+    // stopped pods are gone; empty old ReplicaSets drop out of the picture
+    L.rs.forEach(function (r) { r.pods = r.pods.filter(active); });
+    L.rs = L.rs.filter(function (r) { return r.img === L.image || r.want > 0 || r.pods.length; });
+    s.ctl = ''; s.lit = {};
+  }
+
+  /* A failing rollout turns Degraded once it passes its progress deadline. */
+  async function settle(s, sim, w) {
+    if (health(s) !== 'Progressing' || !BROKEN[s.live.image] || s.live.deadline) return;
+    sim.render(); await sim.wait(w);
+    s.live.deadline = true;
+  }
+
+  /* Commit button: alternately change the replicas (5, 3, 4, ...) or move to a newer image. */
+  function nextChange(s) {
+    var k = s.edits++, h = head(s).spec;
+    if (k % 2 === 0) {
+      var r = [5, 3, 4][(k / 2) % 3];
+      if (r === h.replicas) r = r === 4 ? 5 : 4;
+      return { change: { replicas: r }, msg: 'scale to ' + r + ' replicas' };
+    }
+    do { s.minor++; } while (BROKEN['v1.' + s.minor]);
+    return { change: { image: 'v1.' + s.minor }, msg: 'image v1.' + s.minor };
+  }
+
+  /* Runtime captions: the first candidate of at most 120 characters (the caption limit), else the last one. */
+  function fit(list) {
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].length <= 120) return list[i];
+    return list[list.length - 1];
+  }
+  function result(s) {
+    var L = s.live, h = health(s);
+    return syncStatus(s) + ' and ' + h + (h === 'Degraded' ? ': the new pods cannot pull guestbook:' + L.image :
+      h === 'Healthy' ? ', ' + podCount(L.replicas) + ' of ' + L.image : '');
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* An arrow: a line from (x1,y1) to (x2,y2), horizontal or vertical, with a head at the end. */
+  function wire(sim, key, x1, y1, x2, y2, on, dash, label, lx, ly, lw, align) {
+    var cls = on ? ' on' : '';
+    if (y1 === y2) {
+      var r = x2 > x1, a = Math.min(x1, x2), b = Math.max(x1, x2);
+      sim.place(sim.box(key, 'wire' + (dash ? ' dash' : '') + cls), r ? a : a + 12, y1 - 1.5, b - a - 12, 3);
+      sim.place(sim.box(key + '-h', 'ah ' + (r ? 'r' : 'l') + cls), r ? b - 13 : a, y1 - 8);
+    } else {
+      var dn = y2 > y1, t = Math.min(y1, y2), u = Math.max(y1, y2);
+      sim.place(sim.box(key, 'wire' + (dash ? ' dash v' : '') + cls), x1 - 1.5, dn ? t : t + 12, 3, u - t - 12);
+      sim.place(sim.box(key + '-h', 'ah ' + (dn ? 'd' : 'u') + cls), x1 - 8, dn ? u - 13 : t);
+    }
+    if (label) sim.place(sim.box(key + '-l', 'wl' + (align ? ' ' + align : '') + cls), lx, ly, lw, 20).textContent = label;
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return { land: true,
+      titles: [[20, 4, 360], [460, 4, 280], [820, 4, 360]],
+      git: [20, 50, 360, 480], argo: [460, 50, 280, 480], cl: [820, 50, 360, 480] };
+    return { land: false,
+      titles: [[10, 0, 620], [10, 244, 620], [10, 468, 620]],
+      git: [10, 38, 620, 196], argo: [10, 282, 620, 176], cl: [10, 506, 620, 390] };
+  }
+
+  /* A manifest file: its name and its lines (compact = one row). */
+  function file(sim, s, key, name, lines, hot, x, y, w, h, compact) {
+    sim.place(sim.box(key, 'man'), x, y, w, h);
+    sim.place(sim.box(key + '-fn', 'fn' + (compact ? ' mid' : '')), x + 12, compact ? y : y + 8, compact ? 124 : w - 24, compact ? h - 4 : 18).textContent = name;
+    lines.forEach(function (t, i) {
+      var el = sim.box(key + '-l' + i, 'ln' + (compact ? ' sm' : '') + (hot[i] ? ' hot' : ''));
+      if (compact) sim.place(el, x + 132, y + (h - 32) / 2, w - 140, 32);
+      else sim.place(el, x + 6, y + 30 + i * 34, w - 12, 32);
+      el.textContent = t;
+    });
+  }
+
+  function drawGit(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3];
+    sim.place(sim.box('git', 'col'), x, y, w, h);
+    sim.place(sim.box('repo', 'repo'), x + 14, y + 10, w - 28, 20).textContent = 'guestbook-gitops, path guestbook/';
+    var K = land ? 2 : 1, rowH = 44;
+    s.commits.slice(-K).reverse().forEach(function (c, i) {
+      var isHead = i === 0, tag = isHead ? '<span class="tg head">HEAD</span>' : '';
+      html(sim.place(sim.box('cm-' + c.sha, 'cm' + (isHead ? '' : ' old') + (s.hot['c:' + c.sha] ? ' hot' : '')), x + 12, y + 36 + i * 52, w - 24, rowH),
+        '<span class="sha">' + c.sha + '</span><span class="msg">' + esc(c.msg) + '</span>' + tag);
+    });
+    var t = head(s).spec;
+    var dep = ['replicas: ' + t.replicas, 'image: guestbook:' + t.image], dhot = [s.hot['m:replicas'], s.hot['m:image']];
+    if (land) {
+      var fy = y + 146;
+      file(sim, s, 'f-dep', 'deployment.yaml', dep, dhot, x + 12, fy, w - 24, 102);
+      file(sim, s, 'f-svc', 'service.yaml', ['port: 80'], [], x + 12, fy + 112, w - 24, 68);
+      if (t.cm) file(sim, s, 'f-cm', 'configmap.yaml', ['greeting: hello'], [], x + 12, fy + 190, w - 24, 68);
+    } else {
+      file(sim, s, 'f-dep', 'deployment.yaml', dep, dhot, x + 12, y + 88, 300, 98);
+      file(sim, s, 'f-svc', 'service.yaml', ['port: 80'], [], x + 324, y + 88, w - 336, 46, true);
+      if (t.cm) file(sim, s, 'f-cm', 'configmap.yaml', ['greeting: hi'], [], x + 324, y + 140, w - 336, 46, true);
+    }
+  }
+
+  function drawArgo(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], A = s.app, op = OPS[A.op], d = diffs(s), sy = syncStatus(s), he = health(s);
+    sim.place(sim.box('argo', 'col' + (A.op ? ' on' : '')), x, y, w, h);
+    sim.place(sim.box('a-nm', 'nm'), x + 16, y + 10, 260, 32).textContent = 'guestbook';
+    var lw = land ? w - 32 : 290;
+    sim.place(sim.box('a-src', 'sub'), x + 16, y + 46, lw, 20).textContent = 'from guestbook/ on branch main';
+    sim.place(sim.box('a-dst', 'sub'), x + 16, y + 68, lw, 20).textContent = 'to namespace ' + NS;
+    var bx, by, bw, bh = 42, hy, dx, dy, dw, dh, opy, rev;
+    if (land) {
+      sim.place(sim.box('a-sl', 'lbl2'), x + 16, y + 104, 200, 24).textContent = 'Sync';
+      sim.place(sim.box('a-hl', 'lbl2'), x + 16, y + 182, 200, 24).textContent = 'Health';
+      bx = x + 16; by = y + 128; bw = w - 32; hy = y + 206; dx = x + 16; dy = y + 264; dw = w - 32; dh = 78; opy = y + 356; rev = y + 404;
+    } else {
+      sim.place(sim.box('a-sl', 'lbl2 mid'), x + 316, y + 12, 80, 38).textContent = 'Sync';
+      sim.place(sim.box('a-hl', 'lbl2 mid'), x + 316, y + 58, 80, 38).textContent = 'Health';
+      bx = x + 396; by = y + 10; bw = w - 412; bh = 40; hy = y + 56; dx = x + 316; dy = y + 104; dw = w - 332; dh = 62; opy = y + 98; rev = y + 144;
+    }
+    sim.place(sim.box('a-sync', 'badge ' + (sy === 'Synced' ? 'read' : 'warn')), bx, by, bw, bh).textContent = sy;
+    sim.place(sim.box('a-health', 'badge ' + HEALTH[he]), bx, hy, bw, bh).textContent = he;
+    sim.place(sim.box('a-diff', 'diff' + (d.length ? ' warn' : '')), dx, dy, dw, dh);
+    sim.place(sim.box('a-dh', 'fn'), dx + 10, dy + (land ? 6 : 3), dw - 20, 18).textContent = 'diff, live → Git';
+    var lines = d.length ? d.map(function (e) { return e[1]; }).slice(0, 2) : ['none'];
+    lines.forEach(function (t, i) {
+      sim.place(sim.box('a-dl' + i, 'dl' + (d.length ? '' : ' none')), dx + 10, dy + (land ? 28 : 21) + i * (land ? 22 : 19), dw - 20, 22).textContent = t;
+    });
+    sim.place(sim.box('a-op', 'status ' + op[0]), x + 16, opy, land ? w - 32 : 280, 32).textContent = op[1];
+    sim.place(sim.box('a-rev', 'sub mono'), x + 16, rev, lw, 20).textContent = 'synced to ' + A.synced;
+    if (land) {
+      sim.place(sim.box('a-poll', 'sub'), x + 16, y + 428, lw, 20).textContent = 'polls Git about every 3 min';
+      sim.place(sim.box('a-pol', 'sub'), x + 16, y + 450, lw, 20).textContent = 'auto-sync with prune and self-heal';
+    }
+  }
+
+  /* The cluster as an object tree: what Argo CD applies (from Git) and what the controllers make. */
+  function drawCluster(sim, s, R, land) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], L = s.live, k = diffKinds(s), he = health(s);
+    sim.place(sim.box('cl', 'col live'), x, y, w, h);
+    sim.place(sim.box('cl-ns', 'sub mono'), x + 16, y + 10, w - 32, 20).textContent = 'namespace ' + NS;
+    // Deployment
+    var dx = x + 14, dy = y + 36, dw = w - 28, dh = 58;
+    var dcls = 'obj git' + (s.lit.dep ? ' on' : k.replicas || k.image ? ' warn' : '');
+    sim.place(sim.box('o-dep', dcls), dx, dy, dw, dh);
+    sim.place(sim.box('o-dep-k', 'kind'), dx + 12, dy + 6, 150, 18).textContent = 'Deployment';
+    var dt = sim.box('o-dep-t', 'otag' + (L.hand ? ' hand' : ''));
+    sim.place(dt, dx + dw - 122, dy + 6, 110, 20).textContent = L.hand ? 'changed by hand' : 'from Git';
+    sim.place(sim.box('o-dep-n', 'oname'), dx + 12, dy + 27, 110, 26).textContent = 'guestbook';
+    sim.place(sim.box('o-dep-r', 'chipv' + (k.replicas ? ' warn' : '')), dx + dw - 226, dy + 29, 126, 24).textContent = 'replicas ' + L.replicas;
+    sim.place(sim.box('o-dep-i', 'chipv' + (k.image ? ' warn' : '')), dx + dw - 92, dy + 29, 80, 24).textContent = L.image;
+    // ReplicaSets and their pods
+    var cur = rsOf(L, L.image);
+    var shown = L.rs.filter(function (r) { return r === cur || r.want > 0 || r.pods.length; }).slice(-2);
+    var rx = x + 54, rw = land ? w - 68 : 250, rh = 50, pitch = land ? 94 : 60, ry0 = land ? y + 106 : y + 106, lastMid = dy + dh;
+    shown.forEach(function (r, i) {
+      var ry = ry0 + i * pitch, key = 'rs-' + r.img, hs = rsHash(r.img);
+      lastMid = ry + rh / 2;
+      sim.place(sim.box(key + '-stub', 'tree' + (s.lit.dc ? ' on' : '')), x + 33, lastMid - 1, rx - x - 33, 3);
+      sim.place(sim.box(key, 'obj ctl'), rx, ry, rw, rh);
+      html(sim.place(sim.box(key + '-k', 'kind'), rx + 12, ry + 5, rw - 130, 18), 'ReplicaSet<i>' + hs + '</i>');
+      sim.place(sim.box(key + '-t', 'otag ctl'), rx + rw - 108, ry + 5, 96, 18).textContent = 'by controller';
+      sim.place(sim.box(key + '-i', 'ov'), rx + 12, ry + 25, 120, 22).textContent = 'image ' + r.img;
+      sim.place(sim.box(key + '-w', 'ov r'), rx + rw - 132, ry + 25, 120, 22).textContent = 'replicas ' + r.want;
+      var P = 28, G = 8, px, py;
+      if (land) {
+        px = rx + 30; py = ry + rh + 6;
+        if (r.pods.length) {
+          sim.place(sim.box(key + '-pv', 'tree' + (s.lit.rc ? ' on' : '')), rx + 15, ry + rh, 3, py + P / 2 - ry - rh);
+          sim.place(sim.box(key + '-ph', 'tree' + (s.lit.rc ? ' on' : '')), rx + 15, py + P / 2 - 1, px - rx - 17, 3);
+        }
+      } else {
+        px = rx + rw + 26; py = ry + (rh - P) / 2;
+        if (r.pods.length) sim.place(sim.box(key + '-ph', 'tree' + (s.lit.rc ? ' on' : '')), rx + rw, py + P / 2 - 1, 22, 3);
+      }
+      r.pods.forEach(function (p, j) {
+        sim.place(sim.box('pod-' + p.id, 'pod' + (p.st === 'run' ? '' : ' ' + p.st)), px + j * (P + G), py, P, P);
+      });
+    });
+    sim.place(sim.box('tree-v', 'tree' + (s.lit.dc ? ' on' : '')), x + 33, dy + dh, 3, lastMid - dy - dh + 2);
+    // what the controllers are doing now (or a stuck rollout)
+    var cy = land ? y + 298 : y + 230;
+    if (s.ctl) sim.place(sim.box('ctl', 'status busy'), x + 14, cy, w - 28, 32).textContent = s.ctl;
+    else if (he === 'Degraded') sim.place(sim.box('ctl', 'status bad'), x + 14, cy, w - 28, 32).textContent = 'Deployment: progress deadline exceeded';
+    // Service and ConfigMap
+    var oy = land ? y + 344 : y + 276, ow = (w - 40) / 2;
+    [['svc', 'Service', true], ['cm', 'ConfigMap', L.cm]].forEach(function (o, i) {
+      var ox = x + 14 + i * (ow + 12), key = 'o-' + o[0];
+      if (!o[2]) {
+        if (L.pruned) {
+          sim.place(sim.box('o-gone', 'obj gone'), ox, oy, ow, 58);
+          sim.place(sim.box('o-gone-k', 'kind'), ox + 12, oy + 6, ow - 24, 18).textContent = o[1];
+          sim.place(sim.box('o-gone-n', 'oname gone'), ox + 12, oy + 27, ow - 24, 26).textContent = 'pruned';
+        }
+        return;
+      }
+      var cls = 'obj git' + (o[0] === 'cm' && s.lit.cmDel ? ' del' : o[0] === 'cm' && s.lit.cm ? ' on' : o[0] === 'cm' && k.cm ? ' warn' : '');
+      sim.place(sim.box(key, cls), ox, oy, ow, 58);
+      sim.place(sim.box(key + '-k', 'kind'), ox + 12, oy + 6, ow - 86, 18).textContent = o[1];
+      var orphan = o[0] === 'cm' && k.cm;
+      sim.place(sim.box(key + '-t', 'otag sm' + (orphan ? ' hand' : '')), ox + ow - 72, oy + 6, 64, 18).textContent = orphan ? 'not in Git' : 'from Git';
+      sim.place(sim.box(key + '-n', 'oname'), ox + 12, oy + 27, ow - 24, 26).textContent = 'guestbook';
+    });
+    // legend for the pods
+    var ly = land ? y + 420 : y + 350, lw = (w - 28) / 4;
+    [['', 'running'], ['start', 'starting'], ['fail', 'failing'], ['stop', 'stopping']].forEach(function (g, i) {
+      var gx = x + 16 + i * lw;
+      sim.place(sim.box('lg-s' + i, 'pod sw ' + g[0]), gx, ly + 1, 18, 18);
+      sim.place(sim.box('lg-t' + i, 'lg'), gx + 24, ly, lw - 26, 20).textContent = g[1];
+    });
+    if (land) sim.place(sim.box('lg-x', 'lg'), x + 16, ly + 26, w - 32, 20).textContent = 'Argo CD applies the solid boxes only';
+  }
+
+  Sim.create({
+    id: 'argocd-sync',
+    size: [1200, 540],
+    portrait: [640, 900],
+    autoDelay: 3200,
+    recap: {
+      remember: 'Argo CD makes the objects in the cluster match Git and reports it as Sync; whether they work is Health, a separate status. The Kubernetes controllers, not Argo CD, turn those objects into running pods.',
+      mistake: 'Reading Synced as "deployed and working". A sync can succeed while the new pods crash or cannot pull their image: check Health too, and roll back with a Git revert, not by hand in the cluster.',
+      simplified: 'One app with three manifests and fictional commits. With auto-sync, the sync follows OutOfSync within seconds; the steps split them to show both. The 3-minute poll and the 10-minute progress deadline are defaults, and timings are compressed. Rollouts are more gradual, and old ReplicaSets are kept with 0 replicas as history (hidden here).',
+      lecture: 'Lecture 10'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim);
+      [['Git', 'desired state'], ['Argo CD', 'Application'], ['Cluster', 'live objects']].forEach(function (t, i) {
+        var T = G.titles[i];
+        html(sim.place(sim.box('t' + i, 'ctitle'), T[0] + 4, T[1], T[2] - 4, 40), t[0] + '<span>' + t[1] + '</span>');
+      });
+      drawGit(sim, s, G.git, G.land);
+      drawArgo(sim, s, G.argo, G.land);
+      drawCluster(sim, s, G.cl, G.land);
+      var g = G.git, a = G.argo, c = G.cl, W = s.lit;
+      if (G.land) {
+        var gx = g[0] + g[2], ax = a[0] + a[2];
+        wire(sim, 'w-poll', gx + 4, 199, a[0] - 4, 199, W.poll, false, 'polls', gx, 171, a[0] - gx);
+        wire(sim, 'w-apply', ax + 4, 115, c[0] - 4, 115, W.apply, false, 'applies', ax, 87, c[0] - ax);
+        wire(sim, 'w-watch', c[0] - 4, 160, ax + 4, 160, W.watch, true, 'watches', ax, 168, c[0] - ax);
+      } else {
+        var gb = g[1] + g[3], ab = a[1] + a[3];
+        wire(sim, 'w-poll', 560, gb + 4, 560, a[1] - 4, W.poll, false, 'polls', 572, gb + 14, 60, 'left');
+        wire(sim, 'w-apply', 470, ab + 4, 470, c[1] - 4, W.apply, false, 'applies', 380, ab + 14, 80, 'right');
+        wire(sim, 'w-watch', 530, c[1] - 4, 530, ab + 4, W.watch, true, 'watches', 542, ab + 14, 90, 'left');
+      }
+    },
+
+    intro: { caption: 'Application guestbook: Argo CD keeps namespace guestbook-dev matching path guestbook/ in Git. Synced, Healthy.',
+      why: 'An Application maps a source (repo, path, branch) to a destination (cluster, namespace). Argo CD reports two separate things about it: Sync, whether the live objects match Git, and Health, whether they work.',
+      code: 'argocd app get guestbook' },
+    steps: [
+      { caption: 'You commit replicas: 4. On its next poll, Argo CD sees the Deployment differs from Git: OutOfSync on replicas.',
+        why: 'Argo CD polls the repository about every 3 minutes; a webhook from the Git server or a Refresh makes it look at once. OutOfSync only means the live objects differ from Git. Nothing in the cluster has changed yet.',
+        code: 'argocd app diff guestbook',
+        run: async function (s, sim) {
+          s.hot = {}; commit(s, { replicas: 4 }, 'scale to 4 replicas');
+          sim.render(); await sim.wait(1100);
+          await poll(s, sim, 700);
+        } },
+      { caption: 'Auto-sync applies the Deployment with replicas 4. The controllers do the rest: a new pod starts, then Healthy.',
+        why: 'Argo CD only writes objects through the Kubernetes API, like kubectl apply. The Deployment controller sets its ReplicaSet to 4, the ReplicaSet controller creates a pod, the node starts it. Argo CD never creates pods.',
+        code: 'kubectl -n guestbook-dev get deploy,rs,pods',
+        run: function (s, sim) { s.hot = {}; return sync(s, sim, 700); } },
+      { caption: 'Someone scales the Deployment to 1 with kubectl. Argo CD watches the cluster and sees it: OutOfSync, but Healthy.',
+        why: 'Argo CD polls Git but watches the cluster, so live changes show up within seconds. Health stays Healthy: 1 running pod is exactly what the edited Deployment asks for. Sync and Health answer different questions.',
+        code: 'kubectl -n guestbook-dev scale deploy guestbook --replicas=1',
+        run: async function (s, sim) {
+          s.hot = {}; s.live.replicas = 1; s.live.hand = true;
+          sim.render(); await sim.wait(800);
+          await rollout(s, sim, 650);
+          await watch(s, sim, 900);
+        } },
+      { caption: 'Self-heal: Argo CD applies Git again, replicas 4, and the ReplicaSet controller starts 3 pods. Synced, Healthy.',
+        why: 'With selfHeal on, automated sync also undoes changes made in the cluster, not only new commits. Without it, the app stays OutOfSync until someone syncs. If 1 replica was really wanted, the fix is a commit.',
+        code: 'syncPolicy: { automated: { prune: true, selfHeal: true } }',
+        run: function (s, sim) { return sync(s, sim, 700, true); } },
+      { caption: 'You delete configmap.yaml in Git. Argo CD finds a ConfigMap Git no longer has and, with prune on, deletes it.',
+        why: 'A sync applies what is in Git; deleting what is not is a separate choice. Without prune, the ConfigMap would stay in the cluster as an orphan, and the app would show OutOfSync until someone pruned it.',
+        code: 'git rm guestbook/configmap.yaml',
+        run: async function (s, sim) {
+          s.hot = {}; commit(s, { cm: false }, 'remove configmap');
+          sim.render(); await sim.wait(1100);
+          await poll(s, sim, 650);
+          await sync(s, sim, 700);
+        } },
+      { caption: 'A commit sets image v1.5, a tag never pushed. The sync succeeds (Synced), but new pods cannot pull it: Degraded.',
+        why: 'Synced means the objects match Git, not that the app works. The rollout keeps 3 old pods serving while the new ones fail with ImagePullBackOff; once it passes its progress deadline, Health turns Degraded.',
+        code: 'kubectl -n guestbook-dev get pods',
+        run: async function (s, sim) {
+          s.hot = {}; commit(s, { image: 'v1.5' }, 'image v1.5');
+          sim.render(); await sim.wait(1000);
+          await poll(s, sim, 550);
+          await sync(s, sim, 600);
+          await settle(s, sim, 1100);
+        } },
+      { caption: 'Rollback is a commit: git revert puts v1.4 back in Git. Argo CD syncs it and the failing pods go: Healthy.',
+        why: 'The revert is a new commit, so Git still says what runs, and the history shows what broke and who undid it. A rollback by hand in the cluster would be drift that self-heal undoes. Now try the buttons.',
+        code: 'git revert HEAD && git push',
+        buttons: ['commit', 'hand', 'revert'],
+        run: async function (s, sim) {
+          s.hot = {}; revert(s);
+          sim.render(); await sim.wait(1000);
+          await poll(s, sim, 550);
+          await sync(s, sim, 600);
+        } }
+    ],
+    buttons: {
+      commit: { label: 'Commit', caption: 'You commit a change to guestbook/ and push it.',
+        why: 'Argo CD picks it up on its next poll, applies the objects that changed, and the controllers roll it out. Sync turns Synced when the objects match Git; Health follows once the pods run.',
+        code: '',
+        run: async function (s, sim) {
+          s.hot = {};
+          var c = nextChange(s), nc = commit(s, c.change, c.msg);
+          sim.say(null, 'git commit -am "' + c.msg + '" && git push');
+          sim.render(); await sim.wait(700);
+          await poll(s, sim, 450);
+          await sync(s, sim, 450);
+          await settle(s, sim, 700);
+          s.hot = {};
+          sim.say(fit(['Argo CD applied commit ' + nc.sha + ' (' + c.msg + '): ' + result(s) + '.',
+            'Argo CD applied commit ' + nc.sha + ': ' + result(s) + '.', 'Argo CD applied the commit: ' + syncStatus(s) + ' and ' + health(s) + '.']));
+        } },
+      hand: { label: 'Hand edit', caption: 'Someone changes the cluster with kubectl.',
+        why: 'Argo CD compares only the objects it manages from Git. A change to them is drift that self-heal undoes. A pod is not in Git at all: when one is deleted, its ReplicaSet makes a new one.',
+        code: '',
+        run: async function (s, sim) {
+          s.hot = {};
+          var L = s.live, kind = s.hands++ % 3, want = target(s).replicas;
+          if (kind === 1) {
+            var cur = rsOf(L, L.image), p = cur && cur.pods.filter(active)[0];
+            if (p) {
+              p.st = 'stop';
+              sim.say('Someone deletes one guestbook pod by hand.', 'kubectl -n ' + NS + ' delete pod guestbook-' + rsHash(L.image) + '-' + podName(p));
+              sim.render(); await sim.wait(800);
+              await rollout(s, sim, 500, true);
+              sim.say(fit(['The ReplicaSet controller made a new pod. Argo CD did nothing: pods are not in Git, the Deployment is.',
+                'The ReplicaSet controller replaced the pod. Argo CD did nothing: pods are not in Git.']));
+              return;
+            }
+            kind = 0;
+          }
+          var r = kind === 0 ? 1 : want + 2;
+          if (r === want) r = want + 1;
+          L.replicas = r; L.hand = true;
+          sim.say('Someone scales the Deployment to ' + r + ' with kubectl. Git still says ' + want + '.',
+            'kubectl -n ' + NS + ' scale deploy guestbook --replicas=' + r);
+          sim.render(); await sim.wait(800);
+          await rollout(s, sim, 450);
+          await watch(s, sim, 600);
+          sim.render(); await sim.wait(400);
+          await sync(s, sim, 450, true);
+          await settle(s, sim, 500);
+          sim.say(fit(['Argo CD saw replicas ' + r + ' where Git says ' + want + ', and self-heal set it back: ' + result(s) + '.',
+            'Self-heal set replicas back to ' + want + ': ' + syncStatus(s) + ' and ' + health(s) + '.']));
+        } },
+      revert: { label: 'Revert', caption: 'You revert the last commit and push.',
+        why: 'git revert adds a commit that undoes the last one. Argo CD treats it like any other commit, and the history keeps both. Reverting a revert brings the change back.',
+        code: 'git revert HEAD && git push',
+        run: async function (s, sim) {
+          s.hot = {};
+          var old = head(s), c = revert(s);
+          sim.render(); await sim.wait(700);
+          await poll(s, sim, 450);
+          await sync(s, sim, 450);
+          await settle(s, sim, 700);
+          s.hot = {};
+          sim.say(fit(['Commit ' + c.sha + ' reverts ' + old.sha + '. Argo CD applied it: ' + result(s) + '.',
+            'Commit ' + c.sha + ' reverts ' + old.sha + ': ' + syncStatus(s) + ' and ' + health(s) + '.']));
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

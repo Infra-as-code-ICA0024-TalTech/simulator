@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API, store, controllers · IaC concepts</title>
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/frame.css">
+<script src="../assets/sims.js"></script>
+<script src="../assets/frame.js"></script>
+<style>
+.ctitle { font-size: 26px; font-weight: 700; color: var(--edge); white-space: nowrap; line-height: 36px; overflow: hidden; }
+.ctitle span { font-size: 17px; font-weight: 400; color: var(--muted); margin-left: 10px; }
+.comp { background: var(--surface); border: 2px solid var(--line-strong); border-radius: 14px; }
+.comp.on { border-color: var(--accent); box-shadow: var(--ring); }
+.comp.down { border-color: var(--bad); background: var(--bad-bg); }
+.comp.ext { border-style: dashed; background: var(--surface-2); }
+.cn { font-size: 22px; font-weight: 700; color: var(--edge); line-height: 30px; white-space: nowrap; overflow: hidden; }
+.cn.sm { font-size: 19px; line-height: 23px; white-space: normal; }
+.cn span { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+.cs { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.cs.mono { font-family: var(--font-mono); font-size: 12px; color: var(--edge); }
+.status { font-size: 16px; font-weight: 700; line-height: 26px; text-align: center; border-radius: 999px; white-space: nowrap;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.status.sm { font-size: 14px; line-height: 24px; }
+.status.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.status.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.status.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.status.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.api { background: var(--surface); border: 3px solid var(--edge); border-radius: 14px; }
+.api.on { border-color: var(--accent); box-shadow: var(--ring); }
+.store { background: var(--surface-2); border: 2px solid var(--line); border-radius: 9px; }
+.fn { font-family: var(--font-mono); font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.empty { font-size: 17px; line-height: 24px; color: var(--muted); text-align: center; white-space: nowrap; }
+.row { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; border: 2px solid var(--line-strong);
+  border-radius: 9px; background: var(--surface); white-space: nowrap; overflow: hidden; }
+.row.hot { border-color: var(--accent); box-shadow: var(--ring); }
+.row .kd { flex: none; width: 92px; font-size: 16px; font-weight: 700; color: var(--muted); }
+.row .nx { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono); font-size: 16px; color: var(--edge); overflow: hidden; text-overflow: ellipsis; }
+.row .dt { flex: none; width: 150px; font-size: 15px; font-weight: 700; line-height: 24px; text-align: center; border-radius: 999px;
+  border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); overflow: hidden; }
+.row.wide .kd { width: 110px; }
+.row.wide .dt { width: 190px; font-size: 14px; line-height: 22px; }
+.row.wide .kd, .row.wide .nx { font-size: 15px; }
+.row .dt.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.row .dt.read { border-color: var(--read); background: var(--read-bg); color: var(--read); }
+.row .dt.busy { border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.row .dt.bad { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.ctr { border: 2px solid var(--read); background: var(--read-bg); border-radius: 6px; font-family: var(--font-mono);
+  font-size: 13px; color: var(--read); display: flex; align-items: center; justify-content: center; }
+.ctr.start { border-style: dashed; border-color: var(--info); background: var(--info-bg); color: var(--info); }
+.ctr.lost { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.wire { background: var(--line-strong); }
+.wire.on { background: var(--accent); }
+.ah { width: 0; height: 0; color: var(--accent); border: 0 solid transparent; }
+.ah.r { border-width: 8px 0 8px 13px; border-left-color: currentColor; }
+.ah.l { border-width: 8px 13px 8px 0; border-right-color: currentColor; }
+.ah.d { border-width: 13px 8px 0 8px; border-top-color: currentColor; }
+.ah.u { border-width: 0 8px 13px 8px; border-bottom-color: currentColor; }
+.wl { font-size: 15px; font-weight: 700; color: var(--accent-text); line-height: 20px; text-align: center; white-space: nowrap; }
+.wl.left { text-align: left; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var SUF = ['k2x', 'm7q', 'p4z', 't9d', 'w3f', 'b6n', 'h8r', 'c5v', 'j2s', 'r4l', 'x7g', 'z9m', 'd3k', 'f6w', 'n8p', 'q2h',
+    's5c', 'v7j', 'y4b', 'g9t'];
+  var RS = 'payments-7d9';
+  var NAMES = { kubectl: 'kubectl', dep: 'Deployment controller', rs: 'ReplicaSet controller', sched: 'Scheduler',
+    bctl: 'Bucket controller', cloud: 'Cloud API' };
+  var SUBS = { kubectl: 'a client (Argo CD is one too)', dep: 'a loop: Deployment to ReplicaSet',
+    rs: 'a loop: ReplicaSet to pods', sched: 'a loop: pod to node' };
+  var IDLE = { kubectl: ['', 'idle'], dep: ['', 'watching'], rs: ['', 'watching'], sched: ['', 'watching'], bctl: ['', 'watching'] };
+
+  function suf(n) { return n < SUF.length ? SUF[n] : 'p' + n; }
+  function fresh() {
+    return { dep: null, rs: null, pods: [], n: 0, bucket: null, cloud: '', showBucket: false,
+      nodes: [0, 1, 2].map(function (i) { return { name: 'node-' + (i + 1), up: true, ctr: [] }; }),
+      api: null, st: {}, wires: {}, hot: {} };
+  }
+  function live(s) { return s.pods.filter(function (p) { return p.phase !== 'lost'; }); }
+  function ready(s) { return s.pods.filter(function (p) { return p.phase === 'running'; }).length; }
+  function load(s, i) { return s.pods.filter(function (p) { return p.node === i && p.phase !== 'lost'; }).length; }
+  function reset(s) { s.wires = {}; s.st = {}; s.hot = {}; s.api = null; }
+  function one(k) { var o = {}; o[k] = true; return o; }
+  async function show(sim, ms) { sim.render(); await sim.wait(ms); }
+
+  /* A write through the API server: the arrow points to the API, the API checks the request and stores the change. */
+  async function write(s, sim, comp, label, w, change, done) {
+    s.wires = {}; s.wires[comp] = { dir: 'in', label: label };
+    s.api = ['busy', 'checking']; await show(sim, w);
+    change(); s.api = ['read', done || 'stored']; await show(sim, w);
+  }
+  /* A component watches the API: the API tells it about the objects it cares about. */
+  async function watch(s, sim, comp, seen, w) {
+    s.wires = {}; s.wires[comp] = { dir: 'out', label: 'watch' };
+    s.st[comp] = ['busy', seen]; s.api = ['busy', 'notifies']; await show(sim, w);
+  }
+
+  /* Deployment controller: one ReplicaSet per Deployment, with the same number of replicas. */
+  async function depLoop(s, sim, w) {
+    if (!s.dep) return false;
+    if (!s.rs) {
+      await watch(s, sim, 'dep', 'no ReplicaSet', w);
+      s.st.dep = ['busy', 'creates one'];
+      await write(s, sim, 'dep', 'creates', w, function () { s.rs = { want: s.dep.want }; s.hot = one('rs'); });
+      s.st.dep = ['read', 'created ' + RS];
+    } else if (s.rs.want !== s.dep.want) {
+      await watch(s, sim, 'dep', 'RS wants ' + s.rs.want + ', not ' + s.dep.want, w);
+      s.st.dep = ['busy', 'updates it'];
+      await write(s, sim, 'dep', 'updates', w, function () { s.rs.want = s.dep.want; s.hot = one('rs'); });
+      s.st.dep = ['read', 'set RS to ' + s.dep.want];
+    } else return false;
+    s.wires = {};
+    return true;
+  }
+
+  /* ReplicaSet controller: count the pods, create or delete the difference. */
+  async function rsLoop(s, sim, w) {
+    if (!s.rs) return 0;
+    var have = live(s).length, want = s.rs.want, d = want - have, made = [];
+    if (!d) return 0;
+    await watch(s, sim, 'rs', have + ' of ' + want + ' pods', w);
+    s.st.rs = ['busy', d > 0 ? 'creates ' + d : 'deletes ' + (-d)];
+    await write(s, sim, 'rs', d > 0 ? 'creates' : 'deletes', w, function () {
+      s.hot = {};
+      if (d > 0) {
+        for (var i = 0; i < d; i++) {
+          var p = { id: suf(s.n++), node: -1, phase: 'pending' };
+          s.pods.push(p); made.push(p); s.hot['p-' + p.id] = true;
+        }
+      } else {
+        var gone = live(s).slice(d);   // the newest ones
+        s.pods = s.pods.filter(function (p) { return gone.indexOf(p) < 0; });
+      }
+    });
+    s.st.rs = ['read', (d > 0 ? 'created ' : 'deleted ') + Math.abs(d)];
+    s.wires = {};
+    return made;
+  }
+
+  /* Scheduler: give every pod without a node the healthy node with the fewest pods. */
+  async function schedLoop(s, sim, w) {
+    var pend = s.pods.filter(function (p) { return p.phase === 'pending'; });
+    if (!pend.length) return 0;
+    await watch(s, sim, 'sched', pend.length + (pend.length > 1 ? ' pods' : ' pod') + ', no node', w);
+    s.st.sched = ['busy', 'assigns nodes'];
+    await write(s, sim, 'sched', 'assigns', w, function () {
+      s.hot = {};
+      pend.forEach(function (p) {
+        var best = -1;
+        s.nodes.forEach(function (N, i) { if (N.up && (best < 0 || load(s, i) < load(s, best))) best = i; });
+        if (best < 0) return;
+        p.node = best; p.phase = 'scheduled'; s.hot['p-' + p.id] = true;
+      });
+    });
+    s.st.sched = ['read', 'assigned ' + pend.length];
+    s.wires = {};
+    return pend.length;
+  }
+
+  /* Kubelets: start the containers of pods assigned to their node, stop the ones whose pod is gone, report back. */
+  async function kubeletLoop(s, sim, w) {
+    var work = [];
+    s.nodes.forEach(function (N, i) {
+      if (!N.up) return;
+      var start = s.pods.filter(function (p) { return p.node === i && p.phase === 'scheduled'; });
+      var stop = N.ctr.filter(function (c) { return !s.pods.some(function (p) { return p.id === c.id; }); });
+      if (start.length || stop.length) work.push({ i: i, start: start, stop: stop });
+    });
+    if (!work.length) return false;
+    s.wires = {}; s.api = ['busy', 'notifies'];
+    work.forEach(function (W) {
+      var N = s.nodes[W.i], k = 'node' + W.i;
+      s.wires[k] = { dir: 'out', label: 'watch' };
+      s.st[k] = ['busy', W.start.length ? 'starts ' + W.start.length : 'stops ' + W.stop.length];
+      N.ctr = N.ctr.filter(function (c) { return W.stop.indexOf(c) < 0; });
+      W.start.forEach(function (p) { N.ctr.push({ id: p.id, st: 'start' }); });
+    });
+    await show(sim, w * 1.2);
+    var started = work.filter(function (W) { return W.start.length; });
+    if (started.length) {
+      s.wires = {}; s.hot = {};
+      started.forEach(function (W) {
+        var N = s.nodes[W.i], k = 'node' + W.i;
+        s.wires[k] = { dir: 'in', label: 'reports' };
+        s.st[k] = ['busy', 'reports running'];
+        W.start.forEach(function (p) { p.phase = 'running'; s.hot['p-' + p.id] = true; });
+        N.ctr.forEach(function (c) { c.st = ''; });
+      });
+      s.api = ['read', 'status stored'];
+      await show(sim, w * 1.2);
+    }
+    work.forEach(function (W) { delete s.st['node' + W.i]; });
+    s.wires = {};
+    return true;
+  }
+
+  async function converge(s, sim, w) {
+    await depLoop(s, sim, w);
+    var made = await rsLoop(s, sim, w);
+    await schedLoop(s, sim, w);
+    await kubeletLoop(s, sim, w);
+    s.wires = {};
+    return made;
+  }
+
+  /* A node stops responding: its pods are lost and removed from the store; then the loops repair the count. */
+  async function nodeFails(s, sim, i, w) {
+    var N = s.nodes[i];
+    reset(s);
+    N.up = false;
+    N.ctr.forEach(function (c) { c.st = 'lost'; });
+    s.pods.forEach(function (p) { if (p.node === i) { p.phase = 'lost'; s.hot['p-' + p.id] = true; } });
+    s.api = ['bad', N.name + ' not ready'];
+    await show(sim, w * 1.8);
+    s.pods = s.pods.filter(function (p) { return p.phase !== 'lost'; });
+    N.ctr = []; s.hot = {};
+    await show(sim, w);
+    return converge(s, sim, w);
+  }
+
+  function rowsOf(s) {
+    var rows = [];
+    if (s.dep) {
+      var r = ready(s);
+      rows.push({ key: 'dep', kind: 'Deployment', name: 'payments', dt: [r === s.dep.want ? 'read' : 'warn', 'want ' + s.dep.want + ', ready ' + r] });
+    }
+    if (s.rs) {
+      var h = live(s).length;
+      rows.push({ key: 'rs', kind: 'ReplicaSet', name: RS, dt: [h === s.rs.want ? 'read' : 'warn', 'want ' + s.rs.want + ', has ' + h] });
+    }
+    s.pods.forEach(function (p) {
+      var where = p.node >= 0 ? s.nodes[p.node].name : '';
+      var dt = p.phase === 'pending' ? ['warn', 'no node yet'] : p.phase === 'scheduled' ? ['busy', where + ', starting'] :
+        p.phase === 'running' ? ['read', where + ', running'] : ['bad', where + ', lost'];
+      rows.push({ key: 'p-' + p.id, kind: 'Pod', name: RS + '-' + p.id, dt: dt });
+    });
+    if (s.bucket) rows.push({ key: 'bkt', kind: 'Bucket', name: 'hello',
+      dt: s.bucket.phase === 'ready' ? ['read', 'ready'] : ['warn', 'not created'] });
+    return rows;
+  }
+
+  function geometry(sim) {
+    if (!sim.portrait) return {
+      C: { kubectl: [20, 44, 260, 100, 'L'], dep: [20, 168, 260, 100, 'L'], rs: [20, 292, 260, 100, 'L'], sched: [20, 416, 260, 100, 'L'],
+        node0: [920, 44, 260, 104, 'R'], node1: [920, 160, 260, 104, 'R'], node2: [920, 276, 260, 104, 'R'],
+        bctl: [920, 404, 118, 124, 'R'], cloud: [1066, 404, 114, 124, ''] },
+      api: [360, 0, 480, 540], store: [374, 76, 452, 456], wide: false, pitch: 46, rowH: 38,
+      titles: [[20, 0, 260, 'Controllers', 'and a client'], [920, 0, 260, 'Nodes', 'with kubelets']] };
+    return {
+      C: { kubectl: [10, 0, 146, 100, 'T'], dep: [168, 0, 146, 100, 'T'], rs: [326, 0, 146, 100, 'T'], sched: [484, 0, 146, 100, 'T'],
+        node0: [10, 596, 146, 118, 'B'], node1: [168, 596, 146, 118, 'B'], node2: [326, 596, 146, 118, 'B'],
+        bctl: [484, 596, 146, 118, 'B'], cloud: [484, 742, 146, 86, ''] },
+      api: [10, 136, 620, 424], store: [24, 194, 592, 356], wide: true, pitch: 40, rowH: 32, titles: [] };
+  }
+
+  function html(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } return el; }
+
+  /* A straight line from a to b (horizontal or vertical); when on, it is accent-coloured with a head at b. */
+  function wire(sim, key, a, b, on, label) {
+    var cls = on ? ' on' : '';
+    if (a[1] === b[1]) {
+      var r = b[0] > a[0], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
+      sim.place(sim.box(key, 'wire' + cls), on && !r ? x0 + 12 : x0, a[1] - 1.5, x1 - x0 - (on ? 12 : 0), 3);
+      if (on) sim.place(sim.box(key + '-h', 'ah ' + (r ? 'r' : 'l')), r ? x1 - 13 : x0, a[1] - 8);
+      if (on && label) sim.place(sim.box(key + '-l', 'wl'), x0, a[1] - 28, x1 - x0, 20).textContent = label;
+    } else {
+      var d = b[1] > a[1], y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      sim.place(sim.box(key, 'wire' + cls), a[0] - 1.5, on && !d ? y0 + 12 : y0, 3, y1 - y0 - (on ? 12 : 0));
+      if (on) sim.place(sim.box(key + '-h', 'ah ' + (d ? 'd' : 'u')), a[0] - 8, d ? y1 - 13 : y0);
+      if (on && label) sim.place(sim.box(key + '-l', 'wl left'), a[0] + 8, (y0 + y1) / 2 - 10, 64, 20).textContent = label;
+    }
+  }
+
+  /* The two ends of a component's line to the API frame: [at the component, at the API]. */
+  function ends(R, side, A) {
+    var cx = R[0] + R[2] / 2, cy = R[1] + R[3] / 2;
+    if (side === 'L') return [[R[0] + R[2] + 4, cy], [A[0] - 4, cy]];
+    if (side === 'R') return [[R[0] - 4, cy], [A[0] + A[2] + 4, cy]];
+    if (side === 'T') return [[cx, R[1] + R[3] + 4], [cx, A[1] - 4]];
+    return [[cx, R[1] - 4], [cx, A[1] + A[3] + 4]];
+  }
+
+  function drawComp(sim, s, id, R) {
+    var x = R[0], y = R[1], w = R[2], h = R[3], narrow = w < 200, st = s.st[id] || IDLE[id];
+    sim.place(sim.box(id, 'comp' + (s.wires[id] ? ' on' : '')), x, y, w, h);
+    if (narrow) {
+      sim.place(sim.box(id + '-n', 'cn sm'), x + 10, y + 8, w - 20, 48).textContent = NAMES[id];
+      sim.place(sim.box(id + '-s', 'status sm ' + st[0]), x + 8, y + h - 38, w - 16, 28).textContent = st[1];
+    } else {
+      sim.place(sim.box(id + '-n', 'cn'), x + 14, y + 8, w - 28, 30).textContent = NAMES[id];
+      sim.place(sim.box(id + '-u', 'cs'), x + 14, y + 38, w - 28, 20).textContent = SUBS[id];
+      sim.place(sim.box(id + '-s', 'status ' + st[0]), x + 14, y + 62, w - 28, 30).textContent = st[1];
+    }
+  }
+
+  function drawNode(sim, s, i, R) {
+    var N = s.nodes[i], id = 'node' + i, x = R[0], y = R[1], w = R[2], h = R[3], narrow = w < 200;
+    var st = !N.up ? ['bad', 'not ready'] : s.st[id] || ['read', 'ready'];
+    sim.place(sim.box(id, 'comp' + (!N.up ? ' down' : s.wires[id] ? ' on' : '')), x, y, w, h);
+    var nm = sim.box(id + '-n', 'cn' + (narrow ? ' sm' : ''));
+    var sq = narrow ? 40 : 50, gap = narrow ? 5 : 8, cy;
+    if (narrow) {
+      html(sim.place(nm, x + 10, y + 6, w - 20, 26), N.name);
+      sim.place(sim.box(id + '-s', 'status sm ' + st[0]), x + 8, y + 34, w - 16, 28).textContent = st[1];
+      cy = y + 68;
+    } else {
+      html(sim.place(nm, x + 14, y + 8, w - 112, 30), N.name);
+      sim.place(sim.box(id + '-s', 'status sm ' + st[0]), x + w - 96, y + 10, 84, 28).textContent = st[1];
+      cy = y + 52;
+    }
+    var per = Math.max(1, Math.floor((w - (narrow ? 16 : 28) + gap) / (sq + gap)));
+    N.ctr.forEach(function (c, j) {
+      sim.place(sim.box('c-' + c.id, 'ctr' + (c.st ? ' ' + c.st : '')), x + (narrow ? 8 : 14) + (j % per) * (sq + gap),
+        cy + Math.floor(j / per) * (sq + gap), sq, 40).textContent = c.id;
+    });
+  }
+
+  function drawCloud(sim, s, R) {
+    var x = R[0], y = R[1], w = R[2], h = R[3];
+    var st = s.cloud === 'exists' ? ['read', 'exists'] : s.cloud === 'creating' ? ['busy', 'creating'] : ['', 'no bucket'];
+    sim.place(sim.box('cloud', 'comp ext' + (s.wires.cloud ? ' on' : '')), x, y, w, h);
+    sim.place(sim.box('cloud-n', 'cn sm'), x + 10, y + 6, w - 20, 26).textContent = NAMES.cloud;
+    sim.place(sim.box('cloud-u', 'cs mono'), x + 10, y + (h < 100 ? 30 : 38), w - 20, 20).textContent = 'bucket hello';
+    sim.place(sim.box('cloud-s', 'status sm ' + st[0]), x + 8, y + h - 38, w - 16, 28).textContent = st[1];
+  }
+
+  Sim.create({
+    id: 'k8s-control-loop',
+    size: [1200, 540],
+    portrait: [640, 830],
+    autoDelay: 3000,
+    recap: {
+      remember: 'Every component talks only to the API server, which stores desired and actual state in one place. Controllers are loops: they compare what is stored with what exists and act on the difference.',
+      mistake: 'Reading kubectl apply as "start it" or kubectl delete pod as "stop it". Apply only stores an object, so check its status. A deleted pod comes back, because the ReplicaSet still wants 3: change the replicas instead.',
+      simplified: 'No etcd details, no admission webhooks, no kube-proxy or networking. The Deployment and ReplicaSet controllers are drawn as separate boxes, though they run inside one controller-manager. A failed node is noticed after a timeout, not at once. Names are illustrative.',
+      lecture: 'Lecture 10'
+    },
+    state: fresh,
+
+    render: function (s, sim) {
+      var G = geometry(sim), A = G.api, S = G.store, anyApi = false;
+      G.titles.forEach(function (t, i) {
+        html(sim.place(sim.box('t' + i, 'ctitle'), t[0] + 2, t[1], t[2] - 2, 36), t[3] + '<span>' + t[4] + '</span>');
+      });
+
+      // the lines: every component has exactly one, to the API server
+      Object.keys(G.C).forEach(function (id) {
+        var R = G.C[id];
+        if (!R[4] || ((id === 'bctl') && !s.showBucket)) return;
+        var e = ends(R, R[4], A), W = s.wires[id];
+        if (W) anyApi = true;
+        if (W && W.dir === 'in') wire(sim, 'w-' + id, e[0], e[1], true, W.label);
+        else if (W) wire(sim, 'w-' + id, e[1], e[0], true, W.label);
+        else wire(sim, 'w-' + id, e[0], e[1], false);
+      });
+
+      // the API server and its store
+      sim.place(sim.box('api', 'api' + (anyApi ? ' on' : '')), A[0], A[1], A[2], A[3]);
+      sim.place(sim.box('api-n', 'cn'), A[0] + 16, A[1] + 10, 200, 30).textContent = 'API server';
+      sim.place(sim.box('api-u', 'cs'), A[0] + 16, A[1] + 42, A[2] - 32, 20).textContent =
+        'the only way in: checks who you are, validates, stores';
+      var ap = s.api || ['', 'idle'];
+      sim.place(sim.box('api-s', 'status ' + ap[0]), A[0] + A[2] - 196, A[1] + 10, 180, 30).textContent = ap[1];
+      sim.place(sim.box('store', 'store'), S[0], S[1], S[2], S[3]);
+      sim.place(sim.box('store-t', 'fn'), S[0] + 12, S[1] + 8, S[2] - 24, 20).textContent = 'etcd: the store of desired and actual state';
+      var rows = rowsOf(s);
+      if (!rows.length) sim.place(sim.box('store-e', 'empty'), S[0], S[1] + S[3] / 2 - 12, S[2], 24).textContent = 'no objects yet';
+      rows.forEach(function (r, i) {
+        var el = sim.box('r-' + r.key, 'row' + (G.wide ? ' wide' : '') + (s.hot[r.key] ? ' hot' : ''));
+        sim.place(el, S[0] + 10, S[1] + 36 + i * G.pitch, S[2] - 20, G.rowH);
+        html(el, '<span class="kd">' + r.kind + '</span><span class="nx">' + r.name + '</span><span class="dt ' + r.dt[0] + '">' + r.dt[1] + '</span>');
+      });
+
+      ['kubectl', 'dep', 'rs', 'sched'].forEach(function (id) { drawComp(sim, s, id, G.C[id]); });
+      [0, 1, 2].forEach(function (i) { drawNode(sim, s, i, G.C['node' + i]); });
+      if (s.showBucket) {
+        drawComp(sim, s, 'bctl', G.C.bctl);
+        var B = G.C.bctl, Cl = G.C.cloud;
+        if (sim.portrait) wire(sim, 'w-cloud', [B[0] + B[2] / 2, B[1] + B[3] + 4], [B[0] + B[2] / 2, Cl[1] - 4], !!s.wires.cloud);
+        else wire(sim, 'w-cloud', [B[0] + B[2] + 4, B[1] + B[3] / 2], [Cl[0] - 4, B[1] + B[3] / 2], !!s.wires.cloud);
+        drawCloud(sim, s, Cl);
+      }
+    },
+
+    intro: { caption: 'A cluster: an API server with its store, controllers that watch it, and three nodes. Nothing exists yet.',
+      why: 'In Kubernetes you never start containers on a node yourself. You send objects to one API, and other components, each watching that API, do the work. Follow one Deployment, payments, from kubectl apply to running pods.',
+      code: '' },
+    steps: [
+      { caption: 'kubectl apply sends Deployment payments with replicas: 3. The API server checks it and stores it. Nothing runs yet.',
+        why: 'The API server checks who you are and whether the object is valid, then stores it in etcd, the store of desired state. Storing is not running: kubectl returns at once, and other components take it from here.',
+        code: 'kubectl apply -f payments.yaml',
+        run: async function (s, sim) {
+          var w = 700;
+          reset(s); s.st.kubectl = ['busy', 'apply payments']; s.wires.kubectl = { dir: 'in', label: 'sends' };
+          s.api = ['busy', 'authenticating']; await show(sim, w);
+          s.api = ['busy', 'validating']; await show(sim, w);
+          s.dep = { want: 3 }; s.hot = one('dep'); s.api = ['read', 'stored']; await show(sim, w);
+          s.wires = {}; s.st.kubectl = ['read', 'applied'];
+        } },
+      { caption: 'The Deployment controller watches the API, sees a Deployment without a ReplicaSet and creates one through the API.',
+        why: 'A controller is a loop: read the desired state, compare it with what exists, act on the difference. It does not call other components. It writes a new object, and the API server checks and stores it like any other.',
+        code: 'kubectl get replicasets',
+        run: function (s, sim) { reset(s); return depLoop(s, sim, 800); } },
+      { caption: 'The ReplicaSet controller sees 0 of 3 pods and creates 3 Pod objects. They are stored, but no node runs them yet.',
+        why: 'Each controller does one small job and hands over through the store: a Deployment owns ReplicaSets, a ReplicaSet owns pods. The new pods have no node yet, so they show as Pending.',
+        code: 'kubectl get pods',
+        run: function (s, sim) { reset(s); return rsLoop(s, sim, 800); } },
+      { caption: 'The scheduler gives each pod a node. Each kubelet starts the containers and reports status back through the API.',
+        why: 'The kubelet on each node watches the API for pods assigned to it and starts their containers. Its reports are stored next to the desired state, so one API shows both: what you asked for and what really runs.',
+        code: 'kubectl get pods -o wide',
+        run: async function (s, sim) { reset(s); await schedLoop(s, sim, 800); await kubeletLoop(s, sim, 800); } },
+      { caption: 'node-2 fails and its pod is lost. The ReplicaSet controller sees 2 of 3 and creates a replacement. Nobody ran a command.',
+        why: 'The desired state did not change, so the loops repair the actual state: a new Pod object, a healthy node from the scheduler, a container from that kubelet. This is self-healing, the same comparison as in step 3.',
+        code: 'kubectl get nodes',
+        run: function (s, sim) { return nodeFails(s, sim, 1, 800); } },
+      { caption: 'The same pattern beyond the cluster: a Bucket object is stored, and its controller calls the cloud API to create it.',
+        why: 'Custom resources add new kinds of objects to the same API, and their controllers (often called operators) act on them. Crossplane providers work like this: the bucket is created in the cloud and its status is stored. Now try the buttons.',
+        code: 'kubectl apply -f bucket.yaml',
+        buttons: ['kill', 'scale', 'node'],
+        run: async function (s, sim) {
+          var w = 800;
+          reset(s); s.showBucket = true; await show(sim, 1000);
+          s.st.kubectl = ['busy', 'apply bucket'];
+          await write(s, sim, 'kubectl', 'sends', w, function () { s.bucket = { phase: 'pending' }; s.hot = one('bkt'); });
+          s.st.kubectl = ['read', 'applied'];
+          await watch(s, sim, 'bctl', 'sees Bucket', w);
+          s.wires = { cloud: true }; s.st.bctl = ['busy', 'calls cloud']; s.cloud = 'creating'; s.api = null;
+          await show(sim, w);
+          s.cloud = 'exists'; await show(sim, w);
+          s.st.bctl = ['busy', 'reports'];
+          await write(s, sim, 'bctl', 'reports', w, function () { s.bucket.phase = 'ready'; s.hot = one('bkt'); }, 'status stored');
+          s.st.bctl = ['read', 'reported ready']; s.wires = {};
+        } }
+    ],
+    buttons: {
+      kill: { label: 'Kill pod', caption: 'You delete a running pod with kubectl. The request goes to the API server, like every change.',
+        why: 'Deleting a pod is a request to the API like any other. The kubelet stops the container, and the ReplicaSet controller, which only counts pods, sees one missing and creates a new one. To have fewer pods, change the replicas.',
+        code: '',
+        run: async function (s, sim) {
+          var w = 520, p = s.pods.filter(function (x) { return x.phase === 'running'; })[0];
+          if (!p) { sim.say('No pod is running right now, so there is nothing to delete.', ''); return; }
+          reset(s); s.hot = one('p-' + p.id); s.st.kubectl = ['busy', 'delete pod ' + p.id];
+          sim.say(null, 'kubectl delete pod ' + RS + '-' + p.id);
+          await write(s, sim, 'kubectl', 'deletes', w, function () { s.pods = s.pods.filter(function (x) { return x !== p; }); }, 'deleted');
+          s.st.kubectl = ['read', 'deleted'];
+          var made = await converge(s, sim, w), n = made && made[0];
+          var want = s.rs.want;
+          sim.say(n ? 'Pod ' + p.id + ' is gone. The ReplicaSet controller saw ' + (want - 1) + ' of ' + want + ' and created ' + n.id +
+            (n.node >= 0 ? ' on ' + s.nodes[n.node].name : '') + '.' : 'Pod ' + p.id + ' is gone.');
+        } },
+      scale: { label: function (s) { return s.dep && s.dep.want === 5 ? 'Scale to 3' : 'Scale to 5'; },
+        caption: 'You change the replicas of the Deployment. Only the API is called; the controllers do the rest.',
+        why: 'You change only the desired number in the Deployment. The Deployment controller passes it to the ReplicaSet, the ReplicaSet controller creates or deletes pods, and the scheduler places new ones. kubectl never talks to a node.',
+        code: '',
+        run: async function (s, sim) {
+          var w = 520, to = s.dep.want === 5 ? 3 : 5, from = s.dep.want;
+          reset(s); s.st.kubectl = ['busy', 'scale to ' + to];
+          sim.say(null, 'kubectl scale deployment payments --replicas=' + to);
+          await write(s, sim, 'kubectl', 'sends', w, function () { s.dep.want = to; s.hot = one('dep'); });
+          s.st.kubectl = ['read', 'scaled'];
+          await converge(s, sim, w);
+          sim.say(to > from ? 'Only the Deployment was changed. The controllers created 2 pods and the scheduler placed them.' :
+            'Only the Deployment was changed. The controllers deleted 2 pods and their kubelets stopped them.');
+        } },
+      node: { label: function (s) { return s.nodes.some(function (N) { return !N.up; }) ? 'Node recovers' : 'Node fails'; },
+        caption: 'A node changes. Nobody runs a command.',
+        why: 'When a node fails, its pods disappear from the store, and the ReplicaSet controller creates replacements on healthy nodes. A node that comes back is empty: pods do not move back, because the controller only counts them.',
+        code: '',
+        run: async function (s, sim) {
+          var w = 520, down = s.nodes.findIndex(function (N) { return !N.up; });
+          if (down >= 0) {
+            var D = s.nodes[down];
+            reset(s); D.up = true; s.wires['node' + down] = { dir: 'in', label: 'reports' }; s.st['node' + down] = ['busy', 'reports ready'];
+            s.api = ['read', D.name + ' ready'];
+            sim.say(D.name + ' comes back and its kubelet reports ready through the API.');
+            await show(sim, w * 2);
+            delete s.st['node' + down]; s.wires = {};
+            sim.say(D.name + ' is back and empty. Nothing moves: the ReplicaSet controller only counts pods, and it has ' + live(s).length + '.');
+            return;
+          }
+          var best = 0;
+          s.nodes.forEach(function (N, i) { if (load(s, i) > load(s, best)) best = i; });
+          var lost = load(s, best), name = s.nodes[best].name;
+          sim.say(name + ' stops responding. Its ' + (lost === 1 ? 'pod is' : lost + ' pods are') + ' lost.');
+          await nodeFails(s, sim, best, w);
+          sim.say(name + ' failed with ' + lost + (lost === 1 ? ' pod' : ' pods') + '. The ReplicaSet controller created ' +
+            (lost === 1 ? 'a replacement' : lost + ' replacements') + ' on the healthy nodes.');
+        } }
+    }
+  });
+})();
+</script>
+</body>
+</html>

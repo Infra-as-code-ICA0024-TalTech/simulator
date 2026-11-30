@@ -93,8 +93,31 @@
       "problemMatcher": []
     },
     {
+      "label": "just gifs",
+      "detail": "Record the companion GIFs and card posters into sims/ (all ready sims, or the ids given).",
+      "type": "shell",
+      "command": "just",
+      "args": [
+        "gifs",
+        "${input:gifs-ids}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "just pages",
-      "detail": "Build the GitHub Pages site into public/ like the CI build job.",
+      "detail": "Build the GitHub Pages site into public/ like the CI build job (records the GIFs, a few minutes).",
       "type": "shell",
       "command": "just",
       "args": [
@@ -116,7 +139,7 @@
     },
     {
       "label": "just ci",
-      "detail": "Run both CI jobs locally: page checks, then the Pages build.",
+      "detail": "Run the CI build locally: page checks, then the Pages build with the GIFs.",
       "type": "shell",
       "command": "just",
       "args": [
@@ -209,6 +232,12 @@
       "type": "promptString",
       "description": "serve: port",
       "default": "8000"
+    },
+    {
+      "id": "gifs-ids",
+      "type": "promptString",
+      "description": "gifs: ids",
+      "default": ""
     }
   ]
 }
