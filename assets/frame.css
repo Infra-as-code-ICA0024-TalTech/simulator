@@ -109,7 +109,7 @@ body.sim { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 .codeline { margin-top: 8px; min-width: 0; font-size: clamp(14px, .45vw + 9px, 20px); color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .codeline b { font-weight: 700; }
-.codeline code { color: var(--edge); font-size: .94em; }
+.codeline code { color: var(--edge); font-size: max(16px, .94em); }   /* at least 16 px: readable on a projector at 1280x720 */
 .codeline.no-code { visibility: hidden; }
 .bottomline { display: flex; align-items: baseline; gap: 16px; }
 .bottomline .codeline { flex: 1 1 auto; }
