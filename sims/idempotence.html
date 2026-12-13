@@ -40,7 +40,6 @@
 .chip { font-family: var(--font-mono); font-size: 18px; display: flex; align-items: center; justify-content: center;
   border: 2px solid var(--line-strong); border-radius: 9px; background: var(--surface-2); color: var(--text); }
 .chip.new { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
-.chip.err { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
 .chip.ok { border-color: var(--read); background: var(--read-bg); color: var(--read); }
 .file { border: 2px solid var(--line); border-radius: 9px; background: var(--surface); }
 .hl { font-family: var(--font-mono); font-size: 19px; display: flex; align-items: center; padding: 0 12px;
@@ -69,7 +68,7 @@
       items: [['user: name=deploy state=present'], ['lineinfile: path=/etc/hosts', '  line=\'' + LINE + '\'']] }
   };
 
-  function server() { return { runs: 0, users: ['root'], hosts: ['127.0.0.1 localhost'], hot: -1, tags: [null, null], fx: {}, out: null }; }
+  function server() { return { runs: 0, fails: 0, changed: 0, users: ['root'], hosts: ['127.0.0.1 localhost'], hot: -1, tags: [null, null], fx: {}, out: null }; }
   function fresh() { return { sc: server(), tk: server(), guarded: false }; }
   function copies(L) { return L.hosts.filter(function (h) { return h === LINE; }).length; }
   function start(L) { L.runs++; L.tags = [null, null]; L.fx = {}; L.out = null; }
@@ -80,12 +79,12 @@
     start(L);
     L.hot = 0; sim.render(); await sim.wait(w);
     if (L.users.indexOf('deploy') < 0) { L.users.push('deploy'); L.tags[0] = ['warn', 'created']; L.fx.user = 'new'; }
-    else if (s.guarded) { L.tags[0] = ['read', '✓ ok']; L.fx.user = 'ok'; }
-    else { L.tags[0] = ['bad', '✕ error']; L.fx.user = 'err'; err = true; }
+    else if (s.guarded) { L.tags[0] = ['read', 'ok', 'ok']; L.fx.user = 'ok'; }
+    else { L.tags[0] = ['bad', 'error', 'no']; L.fx.user = ''; L.fails++; err = true; }   // the command failed; the user is fine
     sim.render(); await sim.wait(w);
     L.hot = 1; sim.render(); await sim.wait(w);
     var n = copies(L);
-    if (s.guarded && n) { L.tags[1] = ['read', '✓ ok']; L.fx.line = 'ok'; }
+    if (s.guarded && n) { L.tags[1] = ['read', 'ok', 'ok']; L.fx.line = 'ok'; }
     else { L.hosts.push(LINE); L.tags[1] = n ? ['bad', '+1 copy'] : ['warn', 'added']; L.fx.line = n ? 'dup' : 'new'; }
     sim.render(); await sim.wait(w);
     L.hot = -1;
@@ -98,14 +97,15 @@
     start(L);
     L.hot = 0; sim.render(); await sim.wait(w);
     if (L.users.indexOf('deploy') < 0) { L.users.push('deploy'); L.tags[0] = ['warn', 'changed']; L.fx.user = 'new'; changed++; }
-    else { L.tags[0] = ['read', '✓ ok']; L.fx.user = 'ok'; }
+    else { L.tags[0] = ['read', 'ok', 'ok']; L.fx.user = 'ok'; }
     sim.render(); await sim.wait(w);
     L.hot = 1; sim.render(); await sim.wait(w);
     if (!copies(L)) { L.hosts.push(LINE); L.tags[1] = ['warn', 'changed']; L.fx.line = 'new'; changed++; }
-    else { L.tags[1] = ['read', '✓ ok']; L.fx.line = 'ok'; }
+    else { L.tags[1] = ['read', 'ok', 'ok']; L.fx.line = 'ok'; }
     sim.render(); await sim.wait(w);
     L.hot = -1;
-    L.out = [changed ? 'warn' : 'read', 'ok=2 changed=' + changed, 'failed=0'];
+    L.changed = changed;
+    L.out = [changed ? 'warn' : 'read', 'ok=2 changed=' + changed + ' failed=0', 'exit 0'];
   }
 
   function geometry(sim) {
@@ -133,7 +133,8 @@
       sim.place(sim.box(k + '-ci' + i, 'ci' + (L.hot === i ? ' hot' : '')), x + 12, r[0], w - 24, r[1])
         .textContent = items[i].join('\n');
       var tag = L.tags[i];
-      if (tag) sim.place(sim.box(k + '-tag' + i, 'tag ' + tag[0]), x + w - 128, r[0] + (r[1] - 30) / 2, 104, 30).textContent = tag[1];
+      if (tag) sim.place(sim.box(k + '-tag' + i, 'tag ' + tag[0]), x + w - 128, r[0] + (r[1] - 30) / 2, 104, 30)
+        .innerHTML = (tag[2] ? '<i class="mk ' + tag[2] + '"></i>' : '') + tag[1];
     });
 
     // what the run printed
@@ -175,11 +176,14 @@
 
   function scriptSay(s, sim) {
     var L = s.sc, n = copies(L);
-    if (s.guarded) sim.say(L.tags[0][0] === 'read' && L.tags[1][0] === 'read'
+    var passed = L.tags.filter(function (t) { return t[0] === 'read'; }).length;
+    if (s.guarded) sim.say(passed === 2
       ? 'Run ' + L.runs + ' of the checked script: both checks pass, so nothing runs and nothing is added.'
-      : 'Run ' + L.runs + ' of the checked script: it creates what is missing and skips the rest.');
-    else if (n === 1) sim.say('Run ' + L.runs + ' of the script: useradd creates the user, echo appends the line.');
-    else sim.say('Run ' + L.runs + ' of the script: useradd fails again, and /etc/hosts now has ' + n + ' copies of the line.');
+      : passed === 0 ? 'Run ' + L.runs + ' of the checked script: both checks fail, so it creates the user and adds the line.'
+      : 'Run ' + L.runs + ' of the checked script: it creates what is missing and skips what is already there.');
+    else if (n === 1 && !L.fails) sim.say('Run ' + L.runs + ' of the script: useradd creates the user, echo appends the line.');
+    else sim.say('Run ' + L.runs + ' of the script: useradd fails' + (L.fails > 1 ? ' again' : ', the user already exists') +
+      (n === 1 ? ', and echo adds the line.' : ', and /etc/hosts now has ' + n + ' copies of the line.'));
   }
   function switchVersion(s, sim) {
     var L = s.sc;
@@ -193,8 +197,8 @@
       'Without checks every run repeats both commands: useradd fails once the user exists, and echo appends another copy of the line.');
   }
   function taskSay(s, sim) {
-    var L = s.tk, c = L.out[1].slice(-1);
-    sim.say('Run ' + L.runs + ' of the task: changed=' + c + (c === '0' ? '. Nothing was different, so nothing was touched.' : '. It fixed what was missing.'));
+    var L = s.tk, c = L.changed;
+    sim.say('Run ' + L.runs + ' of the task: changed=' + c + (c === 0 ? '. Nothing was different, so nothing was touched.' : '. It fixed what was missing.'));
   }
 
   Sim.create({
@@ -219,7 +223,7 @@
     },
 
     intro: { caption: 'Same goal on two identical fresh servers: a user deploy and one line in /etc/hosts. Script left, task right.',
-      why: 'Both describe the same goal. The difference shows only when you run them again, and in real life you always do: after a fix, on a new server, on a schedule, or after a run that stopped halfway.',
+      why: 'Both describe the same goal. The difference shows only when you run them again, and in real life you usually do: after a fix, on a new server, on a schedule, or after a run that stopped halfway.',
       code: '' },
     steps: [
       { caption: 'Run 1 of the script on web-1: useradd creates the user, echo appends the line. It looks right.',
@@ -231,11 +235,11 @@
         code: 'ansible-playbook site.yml',
         run: function (s, sim) { return runTask(s, sim); } },
       { caption: 'Run 2 of the script: useradd fails, the user already exists. echo appends the same line a second time.',
-        why: 'The script runs every command again. useradd fails because deploy exists; echo appends a second copy. The script still exits 0, because only its last command counts, so whoever ran it sees success.',
+        why: 'The script runs every command again. useradd fails because deploy exists; echo appends a second copy. The script still exits 0, because only its last command counts: its exit code reports success.',
         code: 'sh setup.sh',
         run: function (s, sim) { return runScript(s, sim); } },
       { caption: 'Run 2 of the task: both items are already as described, so nothing is touched: changed=0.',
-        why: 'The tool checked both items, found them already true and changed nothing. changed=0 on a re-run is the everyday proof of idempotence; a re-run that still reports changes usually means a task is not idempotent.',
+        why: 'The tool checked both items, found them already true and changed nothing. changed=0 on a re-run is the everyday sign of idempotence; a re-run that still reports changes usually means a task is not idempotent.',
         code: 'ansible-playbook site.yml   # second run: changed=0',
         run: function (s, sim) { return runTask(s, sim); } },
       { caption: 'Run 3 of both: the script fails again and /etc/hosts has three copies. The task stays at changed=0.',

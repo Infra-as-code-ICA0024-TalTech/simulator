@@ -7,11 +7,11 @@
   font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "PT Sans"; src: url(fonts/PTSans-Bold.woff2) format("woff2");
   font-weight: 700; font-style: normal; font-display: swap; }
+/* JetBrains Mono is a variable font (weights 100-800); sims use its default instance, 400. */
 @font-face { font-family: "JetBrains Mono"; src: url(fonts/JetBrainsMono-Regular.woff2) format("woff2");
   font-weight: 100 800; font-style: normal; font-display: swap; }
 /* JetBrains Mono joins ->, ~> and >= into arrows (contextual alternates); code must show the characters as typed. */
 body { font-variant-ligatures: no-contextual; }
-   /* variable font, default instance 400 */
 
 :root {
   /* XA palette */
@@ -110,7 +110,7 @@ body.sim { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .codeline b { font-weight: 700; }
 .codeline code { color: var(--edge); font-size: .94em; }
-.codeline.empty { visibility: hidden; }
+.codeline.no-code { visibility: hidden; }
 .bottomline { display: flex; align-items: baseline; gap: 16px; }
 .bottomline .codeline { flex: 1 1 auto; }
 .copynote { flex: none; margin-top: 8px; font-size: 12px; color: var(--muted); text-decoration: none; white-space: nowrap; opacity: .8; }
@@ -145,7 +145,7 @@ body.sim { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 .note h3 { margin: 12px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .note h3.remember { color: var(--accent-text); }
 .note p { margin: 0; }
-.note code { font-size: .88em; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; color: var(--edge); }
+.note code { font-size: .88em; background: var(--surface-2); padding: 1px 5px; border-radius: var(--r-sm); color: var(--edge); }
 .note .copyright { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .note .copyright a { color: inherit; text-decoration: underline; }
 .note .close { float: right; margin: -6px -10px 0 10px; background: none; border: 0; font-size: 24px; color: var(--muted); }
@@ -181,6 +181,14 @@ body.sim { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 .instant .canvas .k, .instant .canvas .k * { transition: none !important; animation: none !important; }
 .lbl { color: var(--muted); font-size: 22px; font-weight: 700; white-space: nowrap; }
 .big { font-size: 56px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--edge); }
+/* A check or a cross before a short label, drawn in the text colour (PT Sans has no check-mark glyph):
+   <i class="mk ok"></i>ok or <i class="mk no"></i>error */
+.mk { display: inline-block; position: relative; width: .75em; height: .75em; margin-right: .3em; vertical-align: -.05em; }
+.mk.ok::after { content: ''; position: absolute; left: .24em; top: 0; width: .26em; height: .55em;
+  border: solid currentColor; border-width: 0 .14em .14em 0; transform: rotate(45deg); }
+.mk.no::before, .mk.no::after { content: ''; position: absolute; left: .31em; top: -.02em; width: .13em; height: .79em;
+  background: currentColor; border-radius: .07em; transform: rotate(45deg); }
+.mk.no::after { transform: rotate(-45deg); }
 
 /* ---------- start page (index.html) ---------- */
 body.home { height: auto; min-height: 100%; }
@@ -210,7 +218,7 @@ a.card:hover { box-shadow: var(--shadow); border-color: var(--line-strong); }
 .card.coming .ic, .card.coming h3, .card.coming p, .card.coming .num { opacity: .45; filter: grayscale(1); }
 .card.coming .b-info { filter: grayscale(1); opacity: .6; }
 .card.coming h3 { color: var(--muted); }
-.card .num { position: absolute; top: 12px; right: 14px; font-family: var(--font-mono); font-size: .8rem; color: var(--skip); }
+.card .num { position: absolute; top: 12px; right: 14px; font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
 .card .ic { width: 64px; height: 40px; margin-bottom: 4px; }
 /* poster of a built sim across the top of its card (index.html swaps in the GIF on hover) */
 .card .pv { display: none; }

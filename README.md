@@ -11,13 +11,18 @@ self-hosted in `assets/fonts/` (SIL Open Font License, see `assets/fonts/OFL.txt
 ```
 index.html          start page: the simulations in seven groups, one card each, built from the registry
 assets/sims.js      the registry: groups (SIM_GROUPS), then per sim id, group, title, one-line idea, lecture, status, card icon
-assets/frame.css    XA colour tokens, the frame, the start page
+assets/frame.css    XA colour tokens, fonts, the frame, drawing helpers for sims, the start page
 assets/frame.js     the frame: top bar, stage, caption, why line, buttons, step engine, keyboard
-assets/logo.svg     the XA logo used in the top bar
+assets/logo.svg     the XA logo used in the top bar; assets/favicon.png the tab icon
+assets/fonts/       PT Sans and JetBrains Mono (woff2) with their licence, OFL.txt
 assets/icons/       tool logos used beside code snippets (sources in NOTICE.txt)
 sims/<id>.html      one simulation per file
 tests/test_page.py  static checks (run: python3 tests/test_page.py)
+tests/fixture.html  a small test sim for checking the frame in a browser (not published)
 tools/record.py     records sims/<id>.gif (companion GIF) and sims/<id>.png (card poster); not in git, made by the build
+justfile            the commands below; .vscode/tasks.json offers the same recipes in VS Code
+.github/workflows/pages.yml   checks every push, publishes main to GitHub Pages
+docs/design.md      how the simulator is built: frame, registry, a sim's anatomy, checks, build and publishing
 ```
 
 In a simulation: Right arrow or Space = next step, Left arrow = step back, R = reset, A = auto-play, 1-4 = the visible
@@ -73,8 +78,9 @@ Locally: `just gifs` (all) or `just gifs idempotence push-pull`, about 15 second
    at 1280 px); at most one short `code` line; no tables, no option boxes, no long labels. Use the colour tokens from
    `frame.css` (`--accent`, `--edge`, `--read` in sync, `--warn` drift or changed, `--bad` destroy or error, `--skip`,
    `--m1`...`--m4` for categories, `--surface`, `--surface-2`, `--line`, `--muted`), never raw colours. Steps must be
-   deterministic (step back replays them without animation). Use single-quoted strings in the registry and in sims
-   (the checks read them). Plain hyphens only, no en or em dashes. English only.
+   deterministic (step back replays them without animation). For a check or a cross before a label use
+   `<i class="mk ok"></i>` or `<i class="mk no"></i>` (the fonts have no check-mark glyph). Use single-quoted
+   strings in the registry and in sims (the checks read them). Plain hyphens only, no en or em dashes. English only.
 5. Content rules: facts general and tool-neutral; name a tool only where the "In code" line or a contrast needs it.
    Say "usually" or "often" for tendencies. Illustrative numbers (timings, costs) are marked illustrative in the
    recap. Examples use neutral fictional names (web-1, team "payments", repo `network-infra`), never students, and
@@ -91,11 +97,10 @@ Locally: `just gifs` (all) or `just gifs idempotence push-pull`, about 15 second
 
 ## Publishing
 
-The repository stays local until the instructor approves the content. Then:
-
-1. Create the public repo `Infra-as-code-ICA0024-TalTech/simulator` and push `main`.
-2. Set the repository variable `PAGES_ENABLED=true` (Settings, Secrets and variables, Actions, Variables) and set
-   Pages to deploy from GitHub Actions.
+The site is https://infra-as-code-ica0024-taltech.github.io/simulator/, published from `main` of the public repo
+`Infra-as-code-ICA0024-TalTech/simulator`: every push to `main` goes live for students, so push only content the
+instructor has approved. Pages deploys from GitHub Actions, switched on by the repository variable
+`PAGES_ENABLED=true` (Settings, Secrets and variables, Actions, Variables).
 
 `.github/workflows/pages.yml` validates on every push and pull request (`python tests/test_page.py`), and on `main`,
 with `PAGES_ENABLED` set to `true`, publishes `index.html`, `assets` and `sims` (nothing else, so `tests/` is not

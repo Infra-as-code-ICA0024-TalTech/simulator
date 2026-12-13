@@ -109,8 +109,8 @@ def check_external(path, text, errors):
                           (r"\bimport\s*\(", "dynamic import"), (r"<script[^>]+type=\"module\"", "module script (blocked on file://)")):
         if re.search(pattern, text):
             errors.append(f"{rel}: {what}")
-    if path.suffix == ".css":
-        check_css(path, text, errors)
+    if path.suffix in (".css", ".html"):
+        check_css(path, text, errors)  # url() and @font-face, also in a page's own <style>
     if path.suffix != ".html":
         return
     for ref in re.findall(r"\b(?:src|href)=\"([^\"#?]+)", text):
@@ -131,26 +131,52 @@ def check_css(path, text, errors):
         errors.append(f"{rel}: has @font-face but assets/fonts/OFL.txt is missing")
 
 
+def braced(text, start):
+    """The text inside the {...} that opens at text[start], skipping braces inside quoted strings."""
+    depth, quote, i = 0, None, start
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:i]
+        i += 1
+    return None
+
+
 def check_sim_text(page, sim_id, text, errors):
     rel = page.relative_to(ROOT)
-    captions = re.findall(r"\bcaption:\s*'((?:[^'\\]|\\.)*)'", text)
-    whys = re.findall(r"\bwhy:\s*'((?:[^'\\]|\\.)*)'", text)
-    for c in captions:
-        if len(c) > MAX_CAPTION:
-            errors.append(f"{rel}: caption of {len(c)} characters (max {MAX_CAPTION}): {c[:50]}...")
-    for w in whys:
-        if len(w) > MAX_WHY:
-            errors.append(f"{rel}: why of {len(w)} characters (max {MAX_WHY}): {w[:50]}...")
-    if len(whys) < len(captions):
-        errors.append(f"{rel}: {len(whys)} why strings for {len(captions)} captions (every step and button needs a why)")
-    m = re.search(r"recap:\s*\{(.*?)\}", text, flags=re.S)
-    if not m:
+    for key in ("caption", "why"):
+        for m in re.finditer(r"\b" + key + r":\s*[\"`]", text):
+            line = text[: m.start()].count("\n") + 1
+            errors.append(f"{rel}:{line}: {key} in double quotes or backticks; use single quotes (the checks read those)")
+    fields = re.findall(r"\b(caption|why):\s*'((?:[^'\\]|\\.)*)'", text)
+    for key, value in fields:
+        limit = MAX_CAPTION if key == "caption" else MAX_WHY
+        if len(value) > limit:
+            errors.append(f"{rel}: {key} of {len(value)} characters (max {limit}): {value[:50]}...")
+    # every caption of the intro, a step or a button is followed by its why
+    for (key, value), nxt in zip(fields, fields[1:] + [(None, None)]):
+        if key == "caption" and nxt[0] != "why":
+            errors.append(f"{rel}: caption without a why (every step and button needs one): {value[:50]}...")
+    m = re.search(r"recap:\s*(?=\{)", text)
+    recap = braced(text, m.end()) if m else None
+    if recap is None:
         errors.append(f"{rel}: no recap: {{ ... }}")
         return
     for key in RECAP_KEYS:
-        if not re.search(r"\b" + key + r"\s*:", m.group(1)):
+        if not re.search(r"\b" + key + r"\s*:", recap):
             errors.append(f"{rel}: recap misses '{key}'")
-    if sim_id in LECTURES and f"lecture: 'Lecture {LECTURES[sim_id]}'" not in text:
+    if sim_id in LECTURES and f"lecture: 'Lecture {LECTURES[sim_id]}'" not in recap:
         errors.append(f"{rel}: recap.lecture should be 'Lecture {LECTURES[sim_id]}'")
 
 
@@ -179,6 +205,8 @@ def main() -> int:
         errors.append("duplicate ids in the registry")
     for missing in sorted(set(EXPECTED_IDS) - set(ids)):
         errors.append(f"registry misses the planned sim '{missing}'")
+    for extra in sorted(set(ids) - set(EXPECTED_IDS)):
+        errors.append(f"registry has '{extra}', which the checks do not know: add it to EXPECTED_IDS and LECTURES")
     for e in entries:
         if e["status"] not in ("ready", "coming"):
             errors.append(f"{e['id']}: status must be ready or coming, not {e['status']}")

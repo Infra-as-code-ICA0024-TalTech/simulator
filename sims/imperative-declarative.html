@@ -124,7 +124,7 @@
       L.hot = i; sim.render(); await sim.wait(w);
       var r = rows[i].act(S, L.fx);
       if (r) {
-        L.tags[i] = ['bad', '✕ ' + r.err]; res.err = i; res.why = r.why;
+        L.tags[i] = ['bad', r.err, 'no']; res.err = i; res.why = r.why;
         for (var k = i + 1; k < rows.length; k++) L.tags[k] = ['skip', 'not run'];
         sim.render(); await sim.wait(w);
         break;
@@ -151,7 +151,7 @@
     for (var i = 0; i < checks.length; i++) {
       L.hot = i; sim.render(); await sim.wait(w);
       var c = checks[i]();
-      L.tags[i] = c ? ['warn', c] : ['read', '✓ ok'];
+      L.tags[i] = c ? ['warn', c] : ['read', 'ok', 'ok'];
       sim.render(); await sim.wait(w);
     }
     L.hot = -1; L.did = did;
@@ -202,7 +202,10 @@
   }
 
   function drawTag(sim, key, tag, x, w, ry, rh) {
-    if (tag) sim.place(sim.box(key, 'tag ' + tag[0]), x + w - 22 - 116, ry + (rh - 26) / 2, 116, 26).textContent = tag[1];
+    if (!tag) return;
+    var el = sim.place(sim.box(key, 'tag ' + tag[0]), x + w - 22 - 116, ry + (rh - 26) / 2, 116, 26);
+    el.innerHTML = (tag[2] ? '<i class="mk ' + tag[2] + '"></i>' : '') + '<span></span>';
+    el.lastChild.textContent = tag[1];
   }
 
   function drawServer(sim, k, s, L, name, x, G, y0) {
@@ -210,7 +213,7 @@
     sim.place(sim.box(k + '-srv', 'server'), x, sy, w, G.srvH);
     sim.place(sim.box(k + '-sname', 'sname'), x + 18, sy + 9, 140, 32).textContent = name;
     sim.place(sim.box(k + '-badge', 'sbadge ' + (ok ? 'read' : 'warn')), x + w - 18 - 210, sy + 11, 210, 32)
-      .textContent = ok ? '✓ end result' : '✕ not the end result';
+      .innerHTML = ok ? '<i class="mk ok"></i>end result' : '<i class="mk no"></i>not the end result';
     var cw = (w - 36 - 24) / 3, cy = sy + G.chipY;
     [[S.user, 'user app', 'no user app', fx.user],
      [S.pkg, 'nginx installed', 'no nginx', fx.pkg],

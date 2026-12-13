@@ -23,7 +23,7 @@
 .cm .msg { font-size: 18px; color: var(--text); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cm .tg { flex: none; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 999px;
   border: 2px solid var(--line-strong); color: var(--muted); background: var(--skip-bg); }
-.cm .tg.head { border-color: var(--edge); background: var(--edge); color: #ffffff; }
+.cm .tg.head { border-color: var(--edge); background: var(--edge); color: var(--surface); }
 .cm.old .msg, .cm.old .sha { color: var(--muted); }
 .cm.hot { border-color: var(--accent); box-shadow: var(--ring); }
 .man { border: 2px solid var(--line); border-radius: 9px; background: var(--surface-2); }
@@ -113,12 +113,14 @@
     if (diffs(s.live, c.spec).length) s.agent.status = 'wait';
     return c;
   }
-  /* git revert HEAD: a new commit whose content is HEAD's parent; the reverted commit stays in history. */
+  /* git revert HEAD: a new commit whose content is HEAD's parent; the reverted commit stays in history.
+     The message follows git: Revert "x", and reverting Revert "x" gives Reapply "x". */
   function revert(s) {
-    var h = head(s), parent = s.commits[s.commits.length - 2];
-    var msg = h.kind === 'revert' ? 'Reapply "' + s.commits[byShaIdx(s, h.of)].msg + '"' : 'Revert "' + h.msg + '"';
+    var h = head(s), parent = s.commits[s.commits.length - 2], m = /^Revert "(.*)"$/.exec(h.msg);
+    var msg = m ? 'Reapply "' + m[1] + '"' : 'Revert "' + h.msg + '"';
     var c = commit(s, parent.spec, msg, 'revert', h.sha);
     h.revertedBy = c.sha;
+    if (h.kind === 'revert') delete s.commits[byShaIdx(s, h.of)].revertedBy;   // reapplied: no longer reverted
     return c;
   }
 
@@ -197,8 +199,8 @@
   /* A caption that names the result when it fits; a failing image is always named. */
   function withResult(s, base) {
     var bad = BROKEN[s.live.image];
-    return fit([base + ' Both run ' + sysText(s.live) + '.', bad ? base + ' ' + s.live.image + ' still fails.' : base,
-      bad ? base + ' It still fails.' : base]);
+    return fit([base + ' Both run ' + sysText(s.live) + '.', bad ? base + ' ' + s.live.image + ' fails.' : base,
+      bad ? base + ' It fails.' : base]);
   }
 
   function geometry(sim, push) {
@@ -339,7 +341,7 @@
     recap: {
       remember: 'In GitOps, Git holds the desired state and an agent pulls it and keeps the live system matching it: a change is a commit, a rollback is a revert, and a change by hand is drift that gets set back.',
       mistake: 'Fixing the live system by hand, for example scaling up during an incident, and not committing the fix. The agent sets it back on its next loop. Put the fix in Git, or pause automatic sync on purpose and tell the team.',
-      simplified: 'One app with two settings, and fictional commits. The 3-minute loop is illustrative (Argo CD polls Git about that often by default; a webhook often triggers it sooner). Setting hand edits back is usually a setting (in Argo CD: automated sync with self-heal). A real rollout often keeps old pods running when a new image fails its checks.',
+      simplified: 'One app with two settings, and fictional commits. The 3-minute loop is illustrative: Argo CD polls Git about that often by default, and a webhook often triggers it sooner. Many agents also watch the live system and set a hand edit back within seconds, not on the next loop; setting hand edits back is usually an option you turn on (automated sync with self-heal). A real rollout often keeps old pods running when a new image fails its checks.',
       lecture: 'Lecture 9'
     },
     state: fresh,
@@ -369,7 +371,7 @@
       why: 'In GitOps, Git is the single source of truth for what should run. The agent runs in or near the target system, pulls the desired state from Git and compares it with what really runs, again and again. Changes usually go in as commits, not as commands against the live system.',
       code: 'argocd app get payments' },
     steps: [
-      { caption: 'You commit replicas: 4 and push. Nothing deploys it: Git changed, but the live system still runs 3 pods.',
+      { caption: 'You commit replicas: 4 and push. Nothing deploys it yet: Git changed, but the live system still runs 3 pods.',
         why: 'A commit only changes the desired state. No pipeline pushes it to the system: the live system is now behind Git (the dashed pod is the one it lacks) until the agent looks. Whoever pushes needs access to the repository, not to the system.',
         code: 'git commit -am "scale to 4 replicas" && git push',
         run: function (s) { commit(s, { replicas: 4 }, 'scale to 4 replicas'); } },

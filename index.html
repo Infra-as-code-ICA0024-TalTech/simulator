@@ -14,16 +14,16 @@
 <header class="topbar home-head">
   <a class="tb-home" href="https://extremeautomation.io" rel="noopener" target="_blank" aria-label="eXtreme Automation"><img src="assets/logo.svg" alt="eXtreme Automation"></a>
 </header>
-<div class="home-wrap">
+<main class="home-wrap">
   <section class="c-hero">
     <div class="eyebrow">ICA0024 Infrastructure as Code</div>
     <h1>Concept <span class="hl">simulators</span></h1>
     <p>Small animated simulations, one concept each. Step through what happens and why, in the lecture or on your own.</p>
   </section>
-  <p class="howto"><b>How to use:</b> <kbd>&rarr;</kbd> or <kbd>Space</kbd> next step, <kbd>&larr;</kbd> back, <kbd>R</kbd> reset,
-    <kbd>A</kbd> auto-play, <kbd>Esc</kbd> back here.</p>
-  <main id="groups"></main>
-</div>
+  <p class="howto"><b>How to use:</b> open a simulation, then <kbd>&rarr;</kbd> or <kbd>Space</kbd> next step, <kbd>&larr;</kbd> step back,
+    <kbd>R</kbd> reset, <kbd>A</kbd> auto-play, <kbd>1</kbd>-<kbd>4</kbd> its buttons, <kbd>Esc</kbd> back here. The &#9432; button shows a recap.</p>
+  <div id="groups"></div>
+</main>
 <footer class="site-footer">&copy; 2011-<span id="year">2026</span> Andrey Adamovich &middot; <a href="https://extremeautomation.io" rel="noopener">extremeautomation.io</a></footer>
 <script>
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -61,7 +61,7 @@ function preview(card, id) {
       card.className = 'card' + (ready ? '' : ' coming');
       if (ready) card.href = 'sims/' + s.id + '.html';
       card.innerHTML =
-        '<span class="num">' + (++n) + '</span>' +
+        '<span class="num" aria-hidden="true">' + (++n) + '</span>' +
         '<svg class="ic" viewBox="0 0 64 40" aria-hidden="true">' + s.icon + '</svg>' +
         '<h3></h3><p></p><div class="badges"><span class="badge b-info"></span>' +
         (ready ? '' : '<span class="badge b-neutral">Coming soon</span>') + '</div>';

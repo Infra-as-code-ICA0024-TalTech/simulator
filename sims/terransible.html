@@ -60,6 +60,9 @@ em.ci { border-color: var(--m3); color: var(--info); }
 .cs u { flex: none; position: relative; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line-strong);
   text-decoration: none; font-size: 13px; font-weight: 700; line-height: 16px; text-align: center; color: var(--surface); }
 .cs u.done { border-color: var(--read); background: var(--read); }
+.cs u.done::after { content: ''; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px;   /* a check mark */
+  border: solid var(--surface); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.cs.sm u.done::after { left: 4.5px; top: 1px; width: 4.5px; height: 9px; }
 .cs u.run { border-color: var(--info-bg); border-top-color: var(--accent); animation: spin 900ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .cs b { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono); font-size: 16px; font-weight: 400; line-height: 22px;
@@ -322,7 +325,7 @@ em.ci { border-color: var(--m3); color: var(--info); }
     STEPS.forEach(function (S, i) {
       var r = run.steps[i], on = s.active === i;
       var el = sim.place(sim.box('cs' + i, 'cs ' + r.st + (G.land ? '' : ' sm') + (on ? ' on' : '')), sx, sy + i * sp, sw, sh);
-      html(el, '<i class="' + S.t + '"></i><u class="' + r.st + '">' + (r.st === 'done' ? '✓' : '') + '</u><b>' + S.n +
+      html(el, '<i class="' + S.t + '"></i><u class="' + r.st + '"></u><b>' + S.n +
         '</b><em class="res ' + r.cls + '">' + r.res + '</em>');
       cy.push(sy + i * sp + sh / 2);
     });

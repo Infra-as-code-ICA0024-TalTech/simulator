@@ -72,7 +72,7 @@
   var ORDER = ['web-1', 'web-2', 'db-1', 'logs', 'test-vm'];
   var KIND = { 'web-1': 'server', 'web-2': 'server', 'db-1': 'database', 'logs': 'bucket', 'test-vm': 'server' };
   var START = { 'web-1': 'small', 'db-1': 'medium', 'logs': 'private' };
-  var COLS = [{ id: 'code', t: 'Code', s: 'what you want' }, { id: 'state', t: 'State', s: 'what the tool made' },
+  var COLS = [{ id: 'code', t: 'Code', s: 'what you want' }, { id: 'state', t: 'State', s: 'what the tool recorded' },
     { id: 'cloud', t: 'Cloud', s: 'what really exists' }, { id: 'plan', t: 'Plan' }];
   var TAG = { create: '+ create', update: '~ update', destroy: '- destroy', same: 'no change', unmanaged: 'not managed' };
   var DONE = { create: 'created', update: 'updated', destroy: 'destroyed' };
@@ -127,7 +127,7 @@
     var w = fast ? 520 : 850, replanned = false;
     if (!s.plan || (s.plan.status !== 'ready' && s.plan.status !== 'none')) { await plan(s, sim, true); replanned = true; }
     var items = s.plan.items, k = counts(items), seen = s.plan.seen;
-    if (!k.total) { s.state = seen; s.plan.seen = null; return { k: k, replanned: replanned }; }
+    if (!k.total) { s.state = seen; s.plan.seen = null; return { k: k, replanned: replanned, drift: s.plan.drift }; }
     var todo = ORDER.filter(function (n) { return items[n] && DONE[items[n].type]; });
     s.hot = {}; s.plan.status = 'applying'; s.active = ['cloud'];
     sim.render(); await sim.wait(w * 0.5);
@@ -144,7 +144,7 @@
     s.state = seen; s.plan.seen = null;
     sim.render(); await sim.wait(w);
     s.plan.status = 'applied'; s.active = [];
-    return { k: k, replanned: replanned };
+    return { k: k, replanned: replanned, drift: s.plan.drift };
   }
 
   function planText(s) {
@@ -154,8 +154,9 @@
       if (by[it[n].type]) by[it[n].type].push(n);
       if (it[n].type === 'unmanaged') un.push(n);
     });
-    if (!k.total) return 'Plan: no changes, code and state agree.' +
-      (un.length ? ' ' + list(un) + ' is not in the state, so the plan ignores it.' : '');
+    if (!k.total) return s.plan.drift
+      ? 'Plan: no changes to make. Reading the cloud found a change by hand that the code already matches.'
+      : 'Plan: no changes, code and state agree.' + (un.length ? ' ' + list(un) + ' is not in the state, so the plan ignores it.' : '');
     var parts = [];
     if (by.create.length) parts.push('create ' + list(by.create));
     if (by.update.length) parts.push('change ' + list(by.update));
@@ -166,7 +167,8 @@
     return s.plan.drift && (t + note).length <= 120 ? t + note : t;
   }
   function applyText(r) {
-    if (!r.k.total) return 'Apply: no changes. Code and state agree, so there is nothing to do.';
+    if (!r.k.total) return r.drift ? 'Apply: nothing to change in the cloud. It saves what plan read into the state.'
+      : 'Apply: no changes. Code and state agree, so there is nothing to do.';
     return (r.replanned ? 'Apply made a fresh plan first, then: ' : 'Apply: ') + r.k.create + ' added, ' + r.k.update +
       ' changed, ' + r.k.destroy + ' destroyed. The state records the result.';
   }
@@ -296,7 +298,7 @@
         code: 'terraform apply',
         run: function (s, sim) { return apply(s, sim); } },
       { caption: 'You delete the bucket from the code. It is still in the state, so the plan says -1: destroy logs.',
-        why: 'In the state but no longer in the code means: destroy. This is what the state buys you. A configuration tool that only runs the code would usually stop managing the bucket and leave it behind. Read every -1 in a plan before you apply it.',
+        why: 'In the state but no longer in the code means: destroy. This is what the state buys you. A configuration tool that only runs the code would usually stop managing the bucket and leave it behind. Read every - (destroy) in a plan before you apply it.',
         code: 'terraform plan',
         run: async function (s, sim) {
           delete s.code.logs; s.plan = null; s.hot = {};
